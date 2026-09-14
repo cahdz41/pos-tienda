@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
   if (!body) return NextResponse.json({ error: 'Cuerpo inválido.' }, { status: 400 })
 
   const productIds = Array.isArray(body.product_ids)
-    ? body.product_ids.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 10)
+    ? body.product_ids.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 120)
     : []
   if (productIds.length === 0) {
     return NextResponse.json({ error: 'Selecciona al menos un producto.' }, { status: 400 })
@@ -66,10 +66,8 @@ export async function POST(request: NextRequest) {
   if (typeof body.caption !== 'string' || !body.caption.trim()) {
     return NextResponse.json({ error: 'Falta el texto del post.' }, { status: 400 })
   }
-  // No se exige tener imágenes ya generadas: el wizard guarda el borrador
-  // progresivamente (apenas hay caption) para no perder ideas/caption si el
-  // dueño no termina el flujo completo; las imágenes se agregan después con
-  // un PUT cuando estén listas.
+  // No se exige tener imágenes todavía: tanto el flujo individual como el de
+  // carruseles guardan primero su caption para no perder el texto generado.
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createAdminClient() as any
@@ -84,7 +82,7 @@ export async function POST(request: NextRequest) {
       idea_hook: typeof body.idea_hook === 'string' ? body.idea_hook.slice(0, 140) : '',
       idea_cta: typeof body.idea_cta === 'string' ? body.idea_cta.slice(0, 140) : '',
       owner_idea_text: typeof body.owner_idea_text === 'string' ? body.owner_idea_text.slice(0, 1000) : '',
-      caption: body.caption.slice(0, 2200),
+      caption: body.caption.trim().slice(0, 2200),
       hashtags: Array.isArray(body.hashtags) ? body.hashtags.slice(0, 15) : [],
       alt_text: typeof body.alt_text === 'string' ? body.alt_text.slice(0, 300) : '',
       caption_provider: body.caption_provider === 'openai' || body.caption_provider === 'deepseek' ? body.caption_provider : null,

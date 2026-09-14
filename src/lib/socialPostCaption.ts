@@ -45,6 +45,22 @@ REGLAS DURAS:
 
 Devuelve únicamente el objeto JSON pedido, sin texto adicional.`
 
+const OFFER_CAROUSEL_SYSTEM_PROMPT = `Eres el community manager de CHOCHOLAND, una tienda de suplementos deportivos en México. Escribes un único caption para un carrusel mensual de ofertas en Facebook e Instagram.
+
+REGLAS DURAS:
+1. Habla de la SELECCIÓN COMPLETA como una campaña de ofertas del mes indicado. Nunca centres el caption en un solo producto ni escribas como si la publicación tuviera un único protagonista.
+2. El caption debe sentirse vivo, energético y comercial, con emojis relevantes sin saturar. Desarrolla 2-4 párrafos breves, aproximadamente 90-160 palabras.
+3. Abre anunciando claramente que son las ofertas del mes en curso y la categoría indicada. Invita a deslizar el carrusel y cierra con un llamado a comprar o consultar disponibilidad.
+4. Si hay muchos productos, no intentes enumerarlos todos: describe la variedad de la selección. Puedes mencionar ejemplos únicamente si son representativos, sin privilegiar uno durante todo el texto.
+5. Usa solo nombres, categorías, características y precios entregados. No inventes ingredientes, descuentos, porcentajes, existencias, vigencias, resultados físicos ni promociones adicionales.
+6. No incluyas teléfono, WhatsApp ni enlaces; el sistema agrega esos datos al final.
+7. Los hashtags deben corresponder a CHOCHOLAND, suplementos, ofertas y a la categoría de la campaña.
+8. "alt_text" debe describir el carrusel completo de ofertas, no una sola imagen.
+9. "hook" será una frase general de campaña de máximo 8-10 palabras. "support_points" serán 6-8 frases muy cortas que resuman la campaña, no claims de un producto específico. Estos campos son metadatos y no deben hacer que el caption se enfoque en un solo artículo.
+10. Español de México, cero groserías y cero clickbait falso.
+
+Devuelve únicamente el objeto JSON pedido, sin texto adicional.`
+
 function buildProductsBlock(products: CaptionProductInput[]): string {
   return products.map((product, index) => {
     const parts = [
@@ -79,22 +95,38 @@ export interface GenerateCaptionResult extends ParsedCaption {
   model: string
 }
 
+export interface CaptionGenerationContext {
+  mode?: 'single' | 'offer_carousel'
+  campaignTitle?: string
+}
+
 export async function generateCaption(
   products: CaptionProductInput[],
   idea: CaptionIdeaInput,
   researchBrief?: string,
+  context: CaptionGenerationContext = {},
 ): Promise<GenerateCaptionResult> {
   if (products.length === 0) throw new Error('Selecciona al menos un producto.')
 
-  const userPrompt = [
-    'Productos de este post:',
-    buildProductsBlock(products),
-    '',
-    buildIdeaBlock(idea),
-  ].join('\n') + buildResearchBlock(researchBrief)
+  const isOfferCarousel = context.mode === 'offer_carousel'
+  const userPrompt = isOfferCarousel
+    ? [
+        `Campaña: ${context.campaignTitle || 'Ofertas del mes de CHOCHOLAND'}`,
+        `La selección completa contiene ${products.length} productos u ofertas. Escribe un solo caption que represente a todos como conjunto.`,
+        'Elementos incluidos en el carrusel:',
+        buildProductsBlock(products),
+        '',
+        'No elijas uno como protagonista del caption. Presenta la campaña, invita a deslizar y menciona que precios y disponibilidad pueden consultarse en CHOCHOLAND.',
+      ].join('\n')
+    : [
+        'Productos de este post:',
+        buildProductsBlock(products),
+        '',
+        buildIdeaBlock(idea),
+      ].join('\n') + buildResearchBlock(researchBrief)
 
   const result = await generateStructuredText({
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: isOfferCarousel ? OFFER_CAROUSEL_SYSTEM_PROMPT : SYSTEM_PROMPT,
     userPrompt,
     schemaName: 'social_post_caption',
     jsonSchema: CAPTION_SCHEMA,

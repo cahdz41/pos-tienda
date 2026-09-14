@@ -118,7 +118,7 @@ export default function ConfigTiendaPage() {
           <TabFichasProductos />
         )}
         {tab === 'redes-sociales' && (
-          <TabRedesSociales />
+          <TabRedesSociales offers={offers} packages={packages} />
         )}
       </div>
     </div>

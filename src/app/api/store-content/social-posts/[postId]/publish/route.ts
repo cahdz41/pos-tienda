@@ -53,7 +53,6 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!row.caption?.trim()) {
     return NextResponse.json({ error: 'Este borrador no tiene texto de post.' }, { status: 400 })
   }
-
   const requestedPlatforms = Array.isArray(body?.platforms)
     ? body.platforms.filter((p): p is ZernioPlatform => VALID_PLATFORMS.includes(p as ZernioPlatform))
     : (row.platform_targets ?? []).filter((p): p is ZernioPlatform => VALID_PLATFORMS.includes(p as ZernioPlatform))
@@ -70,7 +69,9 @@ export async function POST(request: NextRequest, { params }: Context) {
     }
   }
 
-  const fullCaption = row.hashtags?.length ? `${row.caption}\n\n${row.hashtags.join(' ')}` : row.caption
+  const fullCaption = row.hashtags?.length
+    ? [row.caption?.trim(), row.hashtags.join(' ')].filter(Boolean).join('\n\n')
+    : row.caption?.trim() || ''
 
   let result
   try {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { requireOwner } from '@/lib/ownerApiAuth'
-import { resolveSocialPostProducts } from '@/lib/socialPostProducts'
+import { resolveSocialPostSelection } from '@/lib/socialPostProducts'
 import { generateIdeaOptions } from '@/lib/socialPostIdeas'
 import { researchProducts } from '@/lib/socialPostResearch'
 
@@ -10,16 +10,23 @@ export const maxDuration = 60
 
 function parseProductIds(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return value.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 10)
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 120)
+}
+
+function parseNumericIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return []
+  return value.map(Number).filter(id => Number.isInteger(id) && id > 0).slice(0, 120)
 }
 
 export async function POST(request: NextRequest) {
   const auth = await requireOwner(request)
   if (!auth.ok) return auth.response
 
-  const body = await request.json().catch(() => null) as { product_ids?: unknown } | null
+  const body = await request.json().catch(() => null) as { product_ids?: unknown; offer_ids?: unknown; package_ids?: unknown } | null
   const productIds = parseProductIds(body?.product_ids)
-  if (productIds.length === 0) {
+  const offerIds = parseNumericIds(body?.offer_ids)
+  const packageIds = parseNumericIds(body?.package_ids)
+  if (productIds.length + offerIds.length + packageIds.length === 0) {
     return NextResponse.json({ error: 'Selecciona al menos un producto.' }, { status: 400 })
   }
 
@@ -27,7 +34,7 @@ export async function POST(request: NextRequest) {
   const supabase = createAdminClient() as any
   let products
   try {
-    products = await resolveSocialPostProducts(supabase, productIds)
+    products = await resolveSocialPostSelection(supabase, { productIds, offerIds, packageIds })
   } catch (error) {
     return NextResponse.json({
       error: 'La migración de fichas de producto todavía no está aplicada en Supabase.',
@@ -47,7 +54,7 @@ export async function POST(request: NextRequest) {
       name: product.name,
       brand: product.brand,
       category: product.category,
-      short_description: product.short_description || undefined,
+      short_description: [product.short_description, ...product.facts].filter(Boolean).join(' · ') || undefined,
     })), research.text)
     return NextResponse.json({ ...result, research_brief: research.text, research_provider: research.provider })
   } catch (error) {

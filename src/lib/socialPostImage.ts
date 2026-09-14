@@ -1,5 +1,8 @@
 import 'server-only'
 
+import { buildSocialCarouselPrompt, buildSocialPostImagePrompt, type SocialPostModelMode } from '@/lib/socialPostImagePrompt'
+import type { ResolvedSocialPostProduct } from '@/lib/socialPostProducts'
+
 // Generación de imagen del post con OpenAI images.edit. Restricción de
 // negocio imperativa: el producto (bote/etiqueta) que sale en la imagen
 // generada SIEMPRE debe partir de una foto real del catálogo como imagen de
@@ -8,9 +11,9 @@ import 'server-only'
 // que se vende en la tienda.
 
 export const OPENAI_IMAGE_MODEL_PRIMARY = 'gpt-image-2'
-export const OPENAI_IMAGE_MODEL_FALLBACK = 'gpt-image-1'
 
 const OPENAI_IMAGE_EDIT_URL = 'https://api.openai.com/v1/images/edits'
+const STORE_LOGO_IMAGE_URL = 'https://res.cloudinary.com/dflnist9g/image/upload/v1776893327/303479618_567324658514485_3402746677447074430_n_dujqec.jpg'
 
 export interface VisualIdentity {
   key: string
@@ -104,6 +107,10 @@ export const VISUAL_IDENTITIES: VisualIdentity[] = [
   },
 ]
 
+export function getVisualIdentity(key: string): VisualIdentity | null {
+  return VISUAL_IDENTITIES.find(identity => identity.key === key) ?? null
+}
+
 // Elige una identidad al azar, excluyendo la última usada, para que nunca se
 // repita el fondo de una publicación a la siguiente y con el tiempo se cubran
 // todas. "Random" en vez de round-robin porque así lo pidió el dueño de la
@@ -137,58 +144,6 @@ export interface BakedText {
   supportPoints?: string[]
 }
 
-// Modelo de fitness enteramente ficticia — descripción genérica de un tipo de
-// cuerpo común en contenido de fitness, no derivada de ninguna persona real.
-// Experimental: a diferencia del resto del prompt (que solo cambia el fondo),
-// aquí se le pide al modelo más libertad creativa para componer una escena
-// completa con una persona, lo que sube el riesgo de que también reinterprete
-// el producto — por eso la instrucción de "no tocar el producto" se repite
-// como la prioridad número uno antes y después de describir a la modelo.
-const FICTIONAL_MODEL_DESCRIPTION = [
-  'Incluye en la imagen a una modelo de fitness completamente FICTICIA E INVENTADA — no está basada en ninguna persona real, viva, famosa ni identificable, es un personaje generado desde cero.',
-  'Complexión atlética y tonificada propia de una atleta de fitness: piernas fuertes y trabajadas, cintura delgada, cuerpo bien proporcionado y armonioso. Rostro atractivo pero totalmente inventado, sin parecido a ninguna persona real.',
-  'Viste ropa deportiva ajustada (leggings y top deportivo) apropiada para una sesión de entrenamiento — estética profesional de anuncio de marca de suplementos, nunca explícita ni sexualizada.',
-  'Sostiene el producto con una mano, mostrándolo hacia la cámara en un encuadre estilo UGC/selfie de gimnasio, como si acabara de tomarse la foto en pleno entrenamiento.',
-  'ENCUADRE OBLIGATORIO: plano casi de cuerpo completo — la modelo debe verse de las pantorrillas hacia arriba (piernas, cintura, torso, brazos y rostro visibles), NUNCA un recorte a la altura de la cintura ni un primer plano de medio cuerpo.',
-  'El producto en su mano debe verse EXACTAMENTE igual al de la fotografía de referencia adjunta — esto tiene prioridad sobre cualquier otro detalle de la composición.',
-].join(' ')
-
-function buildImagePrompt(productName: string, identity: VisualIdentity, bakedText?: BakedText, includeModel = false): string {
-  const hook = bakedText?.hook?.trim()
-  const price = bakedText?.price?.trim()
-  const supportPoints = (bakedText?.supportPoints ?? []).map(point => point.trim()).filter(Boolean)
-
-  const textInstructions = hook || price || supportPoints.length > 0
-    ? [
-        `Además del fondo, integra tú mismo el siguiente texto de venta como parte del diseño gráfico de la imagen, con la jerarquía visual y el tamaño de una campaña publicitaria REAL de una marca grande de suplementos (piensa en el tamaño de texto que usan Nutrex/Redcon1/Ghost en sus anuncios) — nunca elementos decorativos pequeños o discretos, y nunca omitas ninguno de los elementos pedidos abajo:`,
-        hook ? `El gancho principal: DEBE ser el elemento de texto más grande y dominante de toda la imagen (compite en tamaño con el nombre del producto en la etiqueta), en tipografía audaz, condensada y de alto impacto tipo cartel deportivo, ocupando el tercio superior: "${hook}".` : '',
-        price ? `El precio, en un elemento gráfico tipo etiqueta o badge bien visible (no diminuto), colocado en la esquina INFERIOR IZQUIERDA (nunca en la inferior derecha, ver restricción de zona reservada abajo): "${price}".` : '',
-        supportPoints.length > 0
-          ? `Estas ${supportPoints.length} frases cortas de apoyo, cada una en su propia tarjeta/etiqueta gráfica GRANDE y claramente legible (no iconos ni texto diminuto de infografía): ${supportPoints.map(point => `"${point}"`).join(', ')}. Repártelas en DOS columnas verticales, una pegada al lateral izquierdo y otra al lateral derecho de la imagen (la mitad de las frases en cada lado), en la zona media (debajo del gancho, encima del precio y del logo, sin tocar ninguno de los dos ni taparse entre sí). Deben verse como tarjetas de beneficio de un anuncio profesional, con buen espacio entre ellas — nunca amontonadas ni comprimidas, y todas del mismo tamaño entre sí.`
-          : '',
-        'Todo el texto debe quedar EXACTAMENTE como se te dio, sin errores ortográficos, sin agregar ni quitar palabras, perfectamente legible, con tamaño generoso y buen contraste contra el fondo. Incluye TODOS los elementos de texto pedidos arriba — no omitas ninguno.',
-        'ZONA RESERVADA OBLIGATORIA: dentro de un círculo de aproximadamente 160×160 px en la esquina INFERIOR DERECHA de la imagen se va a pegar el logotipo real de la marca justo después, de forma local. Esa esquina debe quedar completamente libre — sin precio, sin texto, sin elementos decorativos ni gráficos de ningún tipo ahí. No agregues tú ningún logotipo ni marca de agua en ningún lugar de la imagen — el logo se agrega después por separado, siempre de forma local y exacta.',
-      ].filter(Boolean).join(' ')
-    : [
-        'Composición cuadrada 1:1 pensada para Instagram: deja espacio negativo limpio en el tercio superior de la imagen (sin efectos que lo saturen) para que un texto de gancho se pueda leer con claridad ahí encima después.',
-        'No agregues texto, precios, logotipos nuevos ni marcas de agua a la imagen — solo el fondo y los efectos. El texto, el precio y el logo se agregan después por separado.',
-      ].join(' ')
-
-  return [
-    `Esta imagen adjunta es la fotografía REAL de "${productName}", el producto exacto que se vende en la tienda y saldrá tal cual a los clientes.`,
-    'INSTRUCCIÓN OBLIGATORIA E INNEGOCIABLE: conserva el producto (bote, etiqueta, tapa, colores, texto impreso, logotipo y proporciones) EXACTAMENTE IGUAL al original de la imagen adjunta. No lo redibujes, no cambies ninguna letra, número ni color de la etiqueta, no lo deformes, no lo recortes y no lo sustituyas por un producto genérico o inventado.',
-    `Reemplaza el fondo por uno nuevo con nivel de CAMPAÑA PUBLICITARIA PROFESIONAL de una marca premium de suplementos deportivos (piensa en el nivel de producción de marcas como Ghost, Redcon1, Nutrex, C4) — dramático, con energía visual, NUNCA una foto plana de catálogo de e-commerce: ${identity.background}.`,
-    `Iluminación del fondo: ${identity.lighting}.`,
-    `Materiales/superficies visibles en el fondo: ${identity.materials}.`,
-    `Paleta de color del fondo: ${identity.palette}.`,
-    `Efectos visuales a integrar alrededor del producto (sin taparlo): ${identity.effects}.`,
-    includeModel
-      ? `${FICTIONAL_MODEL_DESCRIPTION} El producto debe verse claramente, bien iluminado y en foco, aunque ahora comparta protagonismo con la modelo.`
-      : 'El producto debe quedar centrado, bien iluminado, completamente en foco y ser el elemento principal de la composición, ocupando una porción generosa del encuadre, con una sombra o reflejo realista que lo ancle a la superficie.',
-    textInstructions,
-  ].join(' ')
-}
-
 interface OpenAiImageErrorBody {
   error?: { message?: string; code?: string; type?: string }
 }
@@ -203,15 +158,14 @@ class OpenAiImageError extends Error {
   }
 }
 
-function looksLikeOrgVerificationError(status: number, body: OpenAiImageErrorBody): boolean {
-  if (status === 403) return true
-  const message = `${body.error?.message ?? ''} ${body.error?.code ?? ''}`.toLowerCase()
-  return /organization|verify|verification/.test(message)
+interface ReferenceImage {
+  buffer: Buffer
+  contentType: string
+  filename: string
 }
 
 async function callImagesEdit(
-  imageBuffer: Buffer,
-  imageContentType: string,
+  images: ReferenceImage[],
   prompt: string,
   model: string,
   apiKey: string,
@@ -220,8 +174,22 @@ async function callImagesEdit(
   formData.set('model', model)
   formData.set('prompt', prompt)
   formData.set('size', '1024x1024')
+  formData.set('quality', 'high')
+  formData.set('background', 'opaque')
+  formData.set('output_format', 'png')
   formData.set('n', '1')
-  formData.set('image', new Blob([new Uint8Array(imageBuffer)], { type: imageContentType || 'image/png' }), 'product.png')
+  // Con una sola imagen se manda como "image" (comportamiento ya probado en
+  // producción); con dos o más (producto + avatar de referencia) se manda
+  // como "image[]" repetido, que es como OpenAI espera múltiples imágenes de
+  // referencia en un mismo edit de GPT Image.
+  if (images.length === 1) {
+    const image = images[0]
+    formData.set('image', new Blob([new Uint8Array(image.buffer)], { type: image.contentType || 'image/png' }), image.filename)
+  } else {
+    for (const image of images) {
+      formData.append('image[]', new Blob([new Uint8Array(image.buffer)], { type: image.contentType || 'image/png' }), image.filename)
+    }
+  }
 
   const response = await fetch(OPENAI_IMAGE_EDIT_URL, {
     method: 'POST',
@@ -246,12 +214,20 @@ export interface GenerateProductImageInput {
   identity: VisualIdentity
   bakedText?: BakedText
   includeModel?: boolean
+  // Foto real del avatar/personaje de marca subida por el dueño. Si viene,
+  // reemplaza a la modelo ficticia inventada: se manda como segunda imagen de
+  // referencia a images.edit y el prompt exige respetar a esa persona (y su
+  // vestuario) tal cual, con la misma rigidez que ya se exige para el producto.
+  avatarImageUrl?: string
+  creativeBrief?: string
+  includeLogo?: boolean
 }
 
 export interface GenerateProductImageResult {
   buffer: Buffer
   model: string
-  fallbackUsed: boolean
+  avatarReferenceUsed: boolean
+  logoReferenceUsed: boolean
 }
 
 export async function generateProductImage(input: GenerateProductImageInput): Promise<GenerateProductImageResult> {
@@ -263,14 +239,115 @@ export async function generateProductImage(input: GenerateProductImageInput): Pr
   const sourceBuffer = Buffer.from(await sourceResponse.arrayBuffer())
   const contentType = sourceResponse.headers.get('content-type') || 'image/png'
 
-  const prompt = buildImagePrompt(input.productName, input.identity, input.bakedText, input.includeModel)
+  const referenceImages: ReferenceImage[] = [{ buffer: sourceBuffer, contentType, filename: 'product.png' }]
 
-  try {
-    const buffer = await callImagesEdit(sourceBuffer, contentType, prompt, OPENAI_IMAGE_MODEL_PRIMARY, apiKey)
-    return { buffer, model: OPENAI_IMAGE_MODEL_PRIMARY, fallbackUsed: false }
-  } catch (error) {
-    if (!(error instanceof OpenAiImageError) || !looksLikeOrgVerificationError(error.status, error.body)) throw error
-    const buffer = await callImagesEdit(sourceBuffer, contentType, prompt, OPENAI_IMAGE_MODEL_FALLBACK, apiKey)
-    return { buffer, model: OPENAI_IMAGE_MODEL_FALLBACK, fallbackUsed: true }
+  let modelMode: SocialPostModelMode = 'none'
+  if (input.includeModel) {
+    if (input.avatarImageUrl) {
+      const avatarResponse = await fetch(input.avatarImageUrl)
+      if (!avatarResponse.ok) throw new Error('No se pudo descargar la foto de referencia del avatar.')
+      const avatarBuffer = Buffer.from(await avatarResponse.arrayBuffer())
+      const avatarContentType = avatarResponse.headers.get('content-type') || 'image/png'
+      referenceImages.push({ buffer: avatarBuffer, contentType: avatarContentType, filename: 'avatar.png' })
+      modelMode = 'avatar_reference'
+    } else {
+      modelMode = 'fictional'
+    }
+  }
+
+  if (input.includeLogo) {
+    const logoResponse = await fetch(STORE_LOGO_IMAGE_URL)
+    if (!logoResponse.ok) throw new Error('No se pudo descargar el logotipo oficial para usarlo como referencia.')
+    const logoBuffer = Buffer.from(await logoResponse.arrayBuffer())
+    const logoContentType = logoResponse.headers.get('content-type') || 'image/jpeg'
+    referenceImages.push({ buffer: logoBuffer, contentType: logoContentType, filename: 'chocholand-logo.jpg' })
+  }
+
+  const prompt = buildSocialPostImagePrompt({
+    productName: input.productName,
+    identity: input.identity,
+    bakedText: input.bakedText,
+    modelMode,
+    creativeBrief: input.creativeBrief,
+    includeLogo: input.includeLogo,
+  })
+  const avatarReferenceUsed = modelMode === 'avatar_reference'
+  const logoReferenceUsed = input.includeLogo === true
+  const buffer = await callImagesEdit(referenceImages, prompt, OPENAI_IMAGE_MODEL_PRIMARY, apiKey)
+  return { buffer, model: OPENAI_IMAGE_MODEL_PRIMARY, avatarReferenceUsed, logoReferenceUsed }
+}
+
+function formatCurrency(value: number | null): string | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return `$${value.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+export async function generateCarouselSlide(input: {
+  items: ResolvedSocialPostProduct[]
+  identity: VisualIdentity
+  creativeBrief?: string
+  slideIndex: number
+  totalSlides: number
+  includeLogo?: boolean
+  includePrices?: boolean
+  headline?: string
+}): Promise<GenerateProductImageResult> {
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) throw new Error('Falta configurar OPENAI_API_KEY en el servidor.')
+  if (input.items.length === 0) throw new Error('La lámina del carrusel no tiene productos.')
+
+  const referenceImages: ReferenceImage[] = []
+  const promptItems = []
+  for (const item of input.items) {
+    const referenceNumbers: number[] = []
+    for (const [imageIndex, sourceImageUrl] of item.source_image_urls.entries()) {
+      const response = await fetch(sourceImageUrl)
+      if (!response.ok) throw new Error(`No se pudo descargar la foto real de "${item.name}".`)
+      const buffer = Buffer.from(await response.arrayBuffer())
+      referenceImages.push({
+        buffer,
+        contentType: response.headers.get('content-type') || 'image/png',
+        filename: `product-${referenceImages.length + 1}-${imageIndex + 1}.png`,
+      })
+      referenceNumbers.push(referenceImages.length)
+    }
+    if (referenceNumbers.length === 0) throw new Error(`"${item.name}" no tiene fotografías reales para el carrusel.`)
+    promptItems.push({
+      name: item.name,
+      referenceNumbers,
+      facts: item.facts,
+      price: input.includePrices ? formatCurrency(item.sale_price) : undefined,
+      originalPrice: input.includePrices ? formatCurrency(item.original_price) : undefined,
+      kind: item.kind,
+    })
+  }
+
+  let logoReferenceNumber: number | undefined
+  if (input.includeLogo) {
+    const logoResponse = await fetch(STORE_LOGO_IMAGE_URL)
+    if (!logoResponse.ok) throw new Error('No se pudo descargar el logotipo oficial para usarlo como referencia.')
+    referenceImages.push({
+      buffer: Buffer.from(await logoResponse.arrayBuffer()),
+      contentType: logoResponse.headers.get('content-type') || 'image/jpeg',
+      filename: 'chocholand-logo.jpg',
+    })
+    logoReferenceNumber = referenceImages.length
+  }
+
+  const prompt = buildSocialCarouselPrompt({
+    items: promptItems,
+    identity: input.identity,
+    creativeBrief: input.creativeBrief,
+    slideIndex: input.slideIndex,
+    totalSlides: input.totalSlides,
+    logoReferenceNumber,
+    headline: input.slideIndex === 0 ? input.headline : undefined,
+  })
+  const buffer = await callImagesEdit(referenceImages, prompt, OPENAI_IMAGE_MODEL_PRIMARY, apiKey)
+  return {
+    buffer,
+    model: OPENAI_IMAGE_MODEL_PRIMARY,
+    avatarReferenceUsed: false,
+    logoReferenceUsed: Boolean(logoReferenceNumber),
   }
 }
