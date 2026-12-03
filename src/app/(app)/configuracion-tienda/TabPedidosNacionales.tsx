@@ -1,0 +1,222 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
+import { openWhatsApp } from '@/lib/whatsapp'
+
+type Estado = 'pending_payment' | 'paid' | 'sent_to_tsn' | 'shipped' | 'delivered' | 'cancelled'
+
+interface PedidoNacional {
+  id: string
+  folio: number
+  customer_name: string
+  customer_phone: string
+  customer_email: string
+  shipping: Record<string, string>
+  items: { tsn_product_id: string; nombre: string; cantidad: number; precio: number; precio_distribuidor: number }[]
+  subtotal: number
+  shipping_cost: number
+  total: number
+  weight_kg: number
+  shipping_labels: number
+  free_shipping: boolean
+  estimated_profit: number | null
+  status: Estado
+  notes: string | null
+  tsn_reference: string | null
+  tsn_folio: number | null
+  tsn_status: string | null
+  tsn_carrier: string | null
+  tsn_tracking: string | null
+  created_at: string
+}
+
+const ESTADOS: Record<Estado, { label: string; color: string }> = {
+  pending_payment: { label: 'Esperando pago', color: '#F0B429' },
+  paid:            { label: 'Pagado (falta enviar a TSN)', color: '#FF8A4A' },
+  sent_to_tsn:     { label: 'Enviado a TSN', color: '#4A9EFF' },
+  shipped:         { label: 'En paquetería', color: '#A78BFA' },
+  delivered:       { label: 'Entregado', color: '#4CAF50' },
+  cancelled:       { label: 'Cancelado', color: '#FF6B6B' },
+}
+
+const FILTROS: { key: 'activos' | Estado | 'todos'; label: string }[] = [
+  { key: 'activos', label: 'Activos' },
+  { key: 'pending_payment', label: 'Esperando pago' },
+  { key: 'paid', label: 'Pagados sin enviar' },
+  { key: 'sent_to_tsn', label: 'En TSN' },
+  { key: 'todos', label: 'Todos' },
+]
+
+const fmt = (n: number) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fecha = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+export default function TabPedidosNacionales() {
+  const { accessToken } = useAuth()
+  const [pedidos, setPedidos] = useState<PedidoNacional[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [filtro, setFiltro] = useState<typeof FILTROS[number]['key']>('activos')
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  const cargar = useCallback(async () => {
+    if (!accessToken) return
+    setError(null)
+    try {
+      const response = await fetch('/api/store/nacional/admin', { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'No se pudieron cargar los pedidos')
+      setPedidos(data.pedidos)
+    } catch (e) {
+      setPedidos([])
+      setError((e as Error).message)
+    }
+  }, [accessToken])
+
+  useEffect(() => { void cargar() }, [cargar])
+
+  const accion = async (pedido: PedidoNacional, accionNombre: string, confirmacion?: string) => {
+    if (confirmacion && !window.confirm(confirmacion)) return
+    setOcupado(pedido.id)
+    setAviso(null)
+    try {
+      const response = await fetch('/api/store/nacional/admin', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken ?? ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: pedido.id, accion: accionNombre }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (data.pedido) setPedidos(prev => prev?.map(p => p.id === pedido.id ? data.pedido : p) ?? null)
+      if (!response.ok) setAviso(`N-${pedido.folio}: ${data.error || 'No se pudo completar la acción'}`)
+      else if (accionNombre === 'pagado' || accionNombre === 'reenviar_tsn') setAviso(`N-${pedido.folio} enviado a TSN (folio ${data.pedido.tsn_folio}).`)
+    } catch {
+      setAviso('No se pudo conectar. Intenta de nuevo.')
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const visibles = (pedidos ?? []).filter(p =>
+    filtro === 'todos' ? true
+      : filtro === 'activos' ? !['delivered', 'cancelled'].includes(p.status)
+        : p.status === filtro)
+
+  const boton = (color: string): React.CSSProperties => ({
+    padding: '7px 12px', fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: 'pointer',
+    background: color, color: '#fff', border: 'none',
+  })
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div>
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+          Pedidos de «Envíos a todo México». Cuando confirmes el pago, presiona <strong>«Confirmar pago y enviar a TSN»</strong>:
+          el pedido llega a TSN como pre-pedido con la dirección del cliente.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {FILTROS.map(f => (
+          <button key={f.key} onClick={() => setFiltro(f.key)} style={{
+            padding: '6px 12px', fontSize: 12, borderRadius: 8, cursor: 'pointer',
+            background: filtro === f.key ? 'var(--accent)' : 'transparent',
+            color: filtro === f.key ? '#000' : 'var(--text-muted)', border: '1px solid var(--border)', fontWeight: 600,
+          }}>{f.label}</button>
+        ))}
+        <button onClick={() => void cargar()} style={{ marginLeft: 'auto', padding: '6px 12px', fontSize: 12, borderRadius: 8, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)' }}>
+          Actualizar
+        </button>
+      </div>
+
+      {aviso && <p role="status" style={{ fontSize: 13, color: '#F0B429', margin: 0 }}>{aviso}</p>}
+      {error && <p role="alert" style={{ fontSize: 13, color: '#FF6B6B', margin: 0 }}>{error}</p>}
+      {pedidos === null && !error && <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Cargando…</p>}
+      {pedidos !== null && visibles.length === 0 && !error && (
+        <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>No hay pedidos en esta vista.</p>
+      )}
+
+      {visibles.map(p => {
+        const estado = ESTADOS[p.status]
+        const busy = ocupado === p.id
+        const s = p.shipping
+        return (
+          <article key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14, background: 'var(--bg-card, transparent)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+              <div>
+                <strong style={{ color: 'var(--text)', fontSize: 15 }}>N-{p.folio}</strong>
+                <span style={{ marginLeft: 8, fontSize: 12, color: estado.color, fontWeight: 700 }}>{estado.label}</span>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>{fecha(p.created_at)}</p>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <strong style={{ color: 'var(--text)' }}>{fmt(p.total)}</strong>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+                  Envío {p.free_shipping ? 'gratis' : fmt(p.shipping_cost)} · {p.weight_kg} kg · {p.shipping_labels} guía{p.shipping_labels === 1 ? '' : 's'}
+                </p>
+                {p.estimated_profit !== null && (
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: Number(p.estimated_profit) > 0 ? '#4CAF50' : '#FF6B6B' }}>
+                    Ganancia estimada {fmt(p.estimated_profit)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 12, color: 'var(--text)' }}>
+              {p.items.map(i => (
+                <li key={i.tsn_product_id}>{i.cantidad} × {i.nombre} — {fmt(i.precio)} <span style={{ color: 'var(--text-muted)' }}>(dist. {fmt(i.precio_distribuidor)})</span></li>
+              ))}
+            </ul>
+
+            <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              <strong style={{ color: 'var(--text)' }}>{p.customer_name}</strong> · {p.customer_phone} · {p.customer_email}<br />
+              {s.calle} {s.numero_exterior}{s.numero_interior && s.numero_interior !== 'N/A' ? ` int. ${s.numero_interior}` : ''}, {s.colonia}, C.P. {s.codigo_postal}, {s.ciudad}, {s.municipio}, {s.estado}
+              {s.referencias ? <><br />Ref.: {s.referencias}</> : null}
+              {p.notes ? <><br />Notas: {p.notes}</> : null}
+            </p>
+
+            {p.tsn_folio && (
+              <p style={{ margin: '0 0 8px', fontSize: 12, color: '#4A9EFF' }}>
+                TSN folio {p.tsn_folio} · estado: {p.tsn_status ?? '—'}
+                {p.tsn_tracking ? ` · guía ${p.tsn_carrier ?? ''} ${p.tsn_tracking}` : ''}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button type="button" style={boton('#16a34a')} disabled={busy}
+                onClick={() => openWhatsApp(`52${p.customer_phone}`, `Hola ${p.customer_name}, te escribo de Chocholand por tu pedido N-${p.folio} por ${fmt(p.total)}.`)}>
+                WhatsApp al cliente
+              </button>
+              {p.status === 'pending_payment' && (
+                <button type="button" style={boton('#2563eb')} disabled={busy}
+                  onClick={() => accion(p, 'pagado', `¿Confirmas que N-${p.folio} ya está pagado (${fmt(p.total)})? Se mandará a TSN como pre-pedido.`)}>
+                  {busy ? 'Enviando…' : 'Confirmar pago y enviar a TSN'}
+                </button>
+              )}
+              {p.status === 'paid' && !p.tsn_folio && (
+                <button type="button" style={boton('#ea580c')} disabled={busy} onClick={() => accion(p, 'reenviar_tsn')}>
+                  {busy ? 'Enviando…' : 'Reintentar envío a TSN'}
+                </button>
+              )}
+              {p.tsn_reference && ['sent_to_tsn', 'shipped'].includes(p.status) && (
+                <button type="button" style={boton('#475569')} disabled={busy} onClick={() => accion(p, 'actualizar_tsn')}>
+                  Ver estado y guía en TSN
+                </button>
+              )}
+              {['sent_to_tsn', 'shipped'].includes(p.status) && (
+                <button type="button" style={boton('#15803d')} disabled={busy}
+                  onClick={() => accion(p, 'entregado', `¿Marcar N-${p.folio} como entregado?`)}>
+                  Marcar entregado
+                </button>
+              )}
+              {!p.tsn_folio && !['cancelled', 'delivered'].includes(p.status) && (
+                <button type="button" style={boton('#7f1d1d')} disabled={busy}
+                  onClick={() => accion(p, 'cancelar', `¿Cancelar el pedido N-${p.folio}?`)}>
+                  Cancelar
+                </button>
+              )}
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  )
+}

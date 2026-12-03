@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import NationalBanner from '@/components/tienda/nacional/NationalBanner'
 import type { StoreProduct, Offer, Package } from '@/types'
 import ProductGrid from '@/components/tienda/ProductGrid'
 import { ProductGridSkeleton } from '@/components/tienda/ProductSkeleton'
@@ -750,6 +751,8 @@ export default function TiendaPage() {
       <Hero onShopClick={() => {
         document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' })
       }} />
+
+      <NationalBanner />
 
       <section id="catalogo" style={{ padding: '80px max(24px, calc(50vw - 680px)) 100px' }}>
 

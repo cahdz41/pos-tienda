@@ -1,0 +1,85 @@
+// Regla de envío de la sección "Envíos a todo México" (catálogo de TSN, dropshipping).
+// Sin dependencias: se usa en el servidor y en las pruebas.
+//
+// - Envío normal: $169 por guía (cada guía cubre hasta 5 kg).
+// - Envío gratis: 3 o más piezas que "participan" (dejan $150 o más de ganancia cada una),
+//   siempre que la ganancia del pedido pague todas las guías y aún deje la ganancia mínima.
+//   Si no alcanza, se cobran las guías extra ($169 c/u) y la primera sigue gratis.
+
+export const ENVIO_COSTO_GUIA = 169
+/** Lo que realmente cuesta la guía a Chocholand (5 kg). */
+export const ENVIO_COSTO_REAL_GUIA = 160
+export const ENVIO_KG_POR_GUIA = 5
+export const ENVIO_GRATIS_PIEZAS = 3
+/** Ganancia que debe quedar después de pagar las guías: 3 × $150 − $160. */
+export const ENVIO_GRATIS_GANANCIA_RESTANTE_MIN = ENVIO_GRATIS_PIEZAS * 150 - ENVIO_COSTO_REAL_GUIA
+
+export interface LineaCotizacion {
+  cantidad: number
+  precio_publico: number
+  precio_distribuidor: number
+  peso_kg: number
+  participa_envio_gratis: boolean
+}
+
+export interface CotizacionEnvio {
+  subtotal: number
+  peso_kg: number
+  guias: number
+  piezas_participantes: number
+  /** Piezas que faltan para el envío gratis (0 si ya aplica). */
+  faltan_para_gratis: number
+  envio_gratis: boolean
+  costo_envio: number
+  total: number
+  /** Solo para el dueño: ganancia del pedido después del costo real de las guías. */
+  ganancia_neta: number
+}
+
+const round = (n: number) => Math.round(n * 100) / 100
+
+export function cotizarEnvio(lineas: LineaCotizacion[]): CotizacionEnvio {
+  let subtotal = 0
+  let peso = 0
+  let ganancia = 0
+  let participantes = 0
+  for (const l of lineas) {
+    const cantidad = Math.max(0, Math.floor(l.cantidad))
+    subtotal += l.precio_publico * cantidad
+    peso += Math.max(0, l.peso_kg) * cantidad
+    ganancia += (l.precio_publico - l.precio_distribuidor) * cantidad
+    if (l.participa_envio_gratis) participantes += cantidad
+  }
+
+  const guias = subtotal > 0 ? Math.max(1, Math.ceil(round(peso) / ENVIO_KG_POR_GUIA)) : 0
+  const costoReal = guias * ENVIO_COSTO_REAL_GUIA
+  const alcanzaPiezas = participantes >= ENVIO_GRATIS_PIEZAS
+  const pagaTodasLasGuias = ganancia - costoReal >= ENVIO_GRATIS_GANANCIA_RESTANTE_MIN
+
+  let costoEnvio: number
+  let gratis = false
+  if (guias === 0) {
+    costoEnvio = 0
+  } else if (alcanzaPiezas && pagaTodasLasGuias) {
+    costoEnvio = 0
+    gratis = true
+  } else if (alcanzaPiezas) {
+    // La primera guía va gratis; las extra se cobran.
+    costoEnvio = (guias - 1) * ENVIO_COSTO_GUIA
+    gratis = costoEnvio === 0
+  } else {
+    costoEnvio = guias * ENVIO_COSTO_GUIA
+  }
+
+  return {
+    subtotal: round(subtotal),
+    peso_kg: round(peso),
+    guias,
+    piezas_participantes: participantes,
+    faltan_para_gratis: Math.max(0, ENVIO_GRATIS_PIEZAS - participantes),
+    envio_gratis: gratis,
+    costo_envio: costoEnvio,
+    total: round(subtotal + costoEnvio),
+    ganancia_neta: round(ganancia - costoReal),
+  }
+}

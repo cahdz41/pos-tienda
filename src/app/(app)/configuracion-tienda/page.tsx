@@ -9,8 +9,9 @@ import TabPaquetes from './TabPaquetes'
 import TabGenerador from './TabGenerador'
 import TabFichasProductos from './TabFichasProductos'
 import TabRedesSociales from './TabRedesSociales'
+import TabPedidosNacionales from './TabPedidosNacionales'
 
-type Tab = 'ofertas' | 'paquetes' | 'generador' | 'fichas' | 'redes-sociales'
+type Tab = 'ofertas' | 'paquetes' | 'generador' | 'fichas' | 'redes-sociales' | 'nacionales'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'fichas',          label: 'Fichas de Productos', icon: 'FP' },
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'paquetes',        label: 'Paquetes en Oferta',  icon: '🎁' },
   { id: 'generador',       label: 'Generador',           icon: '🎨' },
   { id: 'redes-sociales',  label: 'Redes Sociales',      icon: '📱' },
+  { id: 'nacionales',      label: 'Pedidos Nacionales',  icon: '🚚' },
 ]
 
 export default function ConfigTiendaPage() {
@@ -116,6 +118,9 @@ export default function ConfigTiendaPage() {
         )}
         {tab === 'fichas' && (
           <TabFichasProductos />
+        )}
+        {tab === 'nacionales' && (
+          <TabPedidosNacionales />
         )}
         {tab === 'redes-sociales' && (
           <TabRedesSociales offers={offers} packages={packages} />

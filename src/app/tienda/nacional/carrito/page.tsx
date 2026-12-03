@@ -1,0 +1,312 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useMemo, useState } from 'react'
+import { useNationalCart } from '@/contexts/NationalCartContext'
+import { useStoreAuth } from '@/contexts/StoreAuthContext'
+import { getStoreSupabase } from '@/lib/supabase-store'
+import { cldUrl } from '@/lib/cloudinary'
+import { CAMPOS_ENVIO, ENVIO_VACIO, validarEnvio, type CampoEnvio, type DatosEnvio } from '@/lib/datosEnvio'
+import { ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
+import { openWhatsApp } from '@/lib/whatsapp'
+
+const WA_NUMBER = process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
+const fmt = (n: number) => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+interface Cotizacion {
+  subtotal: number
+  costo_envio: number
+  envio_gratis: boolean
+  faltan_para_gratis: number
+  guias: number
+  peso_kg: number
+  total: number
+}
+
+interface PedidoCreado {
+  folio: number
+  total: number
+  lineas: { nombre: string; cantidad: number; precio: number }[]
+  cotizacion: Cotizacion
+}
+
+function mensajeWhatsApp(p: PedidoCreado, envio: DatosEnvio) {
+  return [
+    `Hola, hice el pedido nacional *N-${p.folio}* en chocholand.cloud y quiero pagarlo.`,
+    '',
+    ...p.lineas.map(l => `• ${l.cantidad} x ${l.nombre} — ${fmt(l.precio * l.cantidad)}`),
+    '',
+    `Envío: ${p.cotizacion.envio_gratis ? 'GRATIS' : fmt(p.cotizacion.costo_envio)}`,
+    `*Total: ${fmt(p.total)}*`,
+    '',
+    `Envío a: ${envio.nombre}, ${envio.ciudad}, ${envio.estado} (C.P. ${envio.codigo_postal})`,
+  ].join('\n')
+}
+
+export default function CarritoNacionalPage() {
+  const cart = useNationalCart()
+  const { customer } = useStoreAuth()
+  const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null)
+  const [cotizando, setCotizando] = useState(false)
+  const [errorCarrito, setErrorCarrito] = useState<string | null>(null)
+  const [noDisponibles, setNoDisponibles] = useState<string[]>([])
+  const [envio, setEnvio] = useState<DatosEnvio>(ENVIO_VACIO)
+  const [errores, setErrores] = useState<Partial<Record<CampoEnvio, string>>>({})
+  const [notas, setNotas] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+  const [creado, setCreado] = useState<{ pedido: PedidoCreado; envio: DatosEnvio } | null>(null)
+
+  // Prellenar con los datos de la cuenta, si el cliente inició sesión.
+  useEffect(() => {
+    if (!customer) return
+    setEnvio(prev => ({
+      ...prev,
+      nombre: prev.nombre || customer.full_name || '',
+      email: prev.email || customer.email || '',
+      telefono: prev.telefono || (customer.phone ?? '').replace(/\D/g, '').slice(-10),
+    }))
+  }, [customer])
+
+  const itemsClave = useMemo(() => JSON.stringify(cart.items.map(i => ({ id: i.id, cantidad: i.cantidad }))), [cart.items])
+
+  // Cotización del envío (precios y pesos los decide el servidor).
+  useEffect(() => {
+    if (!cart.hydrated) return
+    if (cart.items.length === 0) { setCotizacion(null); return }
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setCotizando(true)
+      setErrorCarrito(null)
+      try {
+        const response = await fetch('/api/store/nacional/cotizar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: JSON.parse(itemsClave) }),
+          signal: controller.signal,
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          setCotizacion(null)
+          setNoDisponibles(Array.isArray(data.no_disponibles) ? data.no_disponibles : [])
+          setErrorCarrito(data.error || 'No se pudo calcular el envío')
+          return
+        }
+        setNoDisponibles([])
+        setCotizacion(data.cotizacion)
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') setErrorCarrito('No se pudo calcular el envío. Revisa tu conexión.')
+      } finally {
+        if (!controller.signal.aborted) setCotizando(false)
+      }
+    }, 350)
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [itemsClave, cart.hydrated, cart.items.length])
+
+  const enviarPedido = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const encontrados = validarEnvio(envio)
+    setErrores(encontrados)
+    if (Object.keys(encontrados).length) {
+      setErrorEnvio('Revisa los datos marcados en rojo.')
+      return
+    }
+    setEnviando(true)
+    setErrorEnvio(null)
+    try {
+      const { data: { session } } = await getStoreSupabase().auth.getSession()
+      const response = await fetch('/api/store/nacional/pedidos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ envio, notas, items: cart.items.map(i => ({ id: i.id, cantidad: i.cantidad })) }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        if (data.campos) setErrores(data.campos)
+        if (Array.isArray(data.no_disponibles)) setNoDisponibles(data.no_disponibles)
+        setErrorEnvio(data.error || 'No se pudo guardar tu pedido. Intenta de nuevo.')
+        return
+      }
+      setCreado({ pedido: data.pedido, envio })
+      cart.vaciar()
+      window.scrollTo({ top: 0 })
+    } catch {
+      setErrorEnvio('No se pudo guardar tu pedido. Revisa tu conexión e intenta de nuevo.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const tarjeta: React.CSSProperties = { background: '#0D0D0D', border: '1px solid #1A1A1A', borderRadius: '16px', padding: '20px' }
+  const titulo: React.CSSProperties = {
+    fontFamily: 'var(--font-barlow-condensed, system-ui)', fontWeight: 800, color: '#fff', margin: '0 0 16px',
+    fontSize: '24px', letterSpacing: '-0.5px',
+  }
+
+  if (creado) {
+    const { pedido } = creado
+    return (
+      <main style={{ maxWidth: '640px', margin: '0 auto', padding: '48px 20px 96px' }}>
+        <div role="status" style={{ ...tarjeta, borderColor: 'rgba(22,163,74,0.4)' }}>
+          <h1 style={titulo}>¡Pedido N-{pedido.folio} recibido!</h1>
+          <p style={{ color: 'rgba(255,255,255,0.8)', lineHeight: 1.6, margin: '0 0 12px' }}>
+            Total a pagar: <strong style={{ color: '#fff' }}>{fmt(pedido.total)}</strong>
+            {pedido.cotizacion.envio_gratis ? ' (envío gratis)' : ` (incluye ${fmt(pedido.cotizacion.costo_envio)} de envío)`}.
+          </p>
+          <p style={{ color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, margin: '0 0 20px' }}>
+            Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago. Tu pedido se envía en cuanto
+            confirmemos el pago y te mandamos el número de guía.
+          </p>
+          <button
+            type="button"
+            onClick={() => openWhatsApp(WA_NUMBER, mensajeWhatsApp(pedido, creado.envio))}
+            style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', width: '100%' }}
+          >
+            Pagar por WhatsApp
+          </button>
+          <p style={{ marginTop: '16px', textAlign: 'center' }}>
+            <Link href="/tienda/nacional" style={{ color: '#888', fontSize: '13px', textDecoration: 'none' }}>Seguir comprando</Link>
+          </p>
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 20px 96px' }}>
+      <div style={{ marginBottom: '20px' }}>
+        <Link href="/tienda/nacional" style={{ fontSize: '13px', color: '#666', textDecoration: 'none' }}>← Seguir comprando</Link>
+      </div>
+      <h1 style={{ ...titulo, fontSize: 'clamp(28px, 4vw, 40px)' }}>Tu pedido con envío a domicilio</h1>
+
+      {!cart.hydrated ? (
+        <p role="status" style={{ color: '#888' }}>Cargando carrito…</p>
+      ) : cart.items.length === 0 ? (
+        <div style={tarjeta}>
+          <p style={{ color: 'rgba(255,255,255,0.75)', margin: '0 0 12px' }}>Tu carrito de envío nacional está vacío.</p>
+          <Link href="/tienda/nacional" style={{ color: '#ff5050', fontWeight: 700, textDecoration: 'none' }}>Ver productos con envío a todo México →</Link>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: '20px', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
+          <section style={tarjeta} aria-labelledby="productos-titulo">
+            <h2 id="productos-titulo" style={{ ...titulo, fontSize: '20px' }}>Productos</h2>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {cart.items.map(item => {
+                const agotado = noDisponibles.includes(item.id)
+                return (
+                  <li key={item.id} style={{ display: 'flex', gap: '12px', alignItems: 'center', opacity: agotado ? 0.6 : 1 }}>
+                    <div style={{ width: '64px', height: '64px', flexShrink: 0, background: '#111', borderRadius: '10px', overflow: 'hidden' }}>
+                      {item.foto_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={cldUrl(item.foto_url, { width: 128 })} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: '13px', color: '#eee', lineHeight: 1.35 }}>{item.nombre}</p>
+                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#aaa' }}>
+                        {fmt(item.precio)} {item.participa_envio_gratis && <span style={{ color: '#4ade80' }}>· 🚚 participa</span>}
+                      </p>
+                      {agotado && <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#ff6b6b' }}>Ya no está disponible: quítalo para continuar.</p>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.id, item.cantidad - 1)}
+                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>−</button>
+                      <span aria-live="polite" style={{ minWidth: '20px', textAlign: 'center', color: '#fff' }}>{item.cantidad}</span>
+                      <button type="button" aria-label={`Agregar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.id, item.cantidad + 1)}
+                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>+</button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+
+            <div style={{ borderTop: '1px solid #1E1E1E', marginTop: '18px', paddingTop: '14px', fontSize: '14px', color: 'rgba(255,255,255,0.8)' }}>
+              {errorCarrito ? (
+                <p role="alert" style={{ color: '#ff6b6b', margin: 0 }}>{errorCarrito}</p>
+              ) : !cotizacion ? (
+                <p role="status" style={{ margin: 0, color: '#888' }}>{cotizando ? 'Calculando envío…' : ''}</p>
+              ) : (
+                <>
+                  <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><span>Subtotal</span><span>{fmt(cotizacion.subtotal)}</span></p>
+                  <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}>
+                    <span>Envío</span>
+                    <span style={{ color: cotizacion.envio_gratis ? '#4ade80' : undefined }}>{cotizacion.envio_gratis ? 'GRATIS' : fmt(cotizacion.costo_envio)}</span>
+                  </p>
+                  {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis > 0 && (
+                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#F0B429' }}>
+                      Agrega {cotizacion.faltan_para_gratis} producto{cotizacion.faltan_para_gratis === 1 ? '' : 's'} con 🚚 para envío gratis
+                      (se necesitan {ENVIO_GRATIS_PIEZAS}).
+                    </p>
+                  )}
+                  {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis === 0 && cotizacion.guias > 1 && (
+                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#F0B429' }}>
+                      Tu pedido pesa {cotizacion.peso_kg} kg y va en {cotizacion.guias} paquetes: el primero va gratis.
+                    </p>
+                  )}
+                  <p style={{ display: 'flex', justifyContent: 'space-between', margin: '10px 0 0', fontSize: '18px', fontWeight: 800, color: '#fff' }}>
+                    <span>Total</span><span>{fmt(cotizacion.total)}</span>
+                  </p>
+                </>
+              )}
+            </div>
+          </section>
+
+          <form onSubmit={enviarPedido} noValidate style={tarjeta} aria-labelledby="envio-titulo">
+            <h2 id="envio-titulo" style={{ ...titulo, fontSize: '20px' }}>¿A dónde lo enviamos?</h2>
+            <div style={{ display: 'grid', gap: '12px', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+              {CAMPOS_ENVIO.map(campo => {
+                const error = errores[campo.key]
+                return (
+                  <label key={campo.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#aaa', gridColumn: campo.key === 'referencias' ? '1 / -1' : undefined }}>
+                    {campo.label}
+                    <input
+                      value={envio[campo.key]}
+                      onChange={e => {
+                        const valor = campo.key === 'telefono' || campo.key === 'codigo_postal' ? e.target.value.replace(/\D/g, '') : e.target.value
+                        setEnvio(prev => ({ ...prev, [campo.key]: valor.slice(0, campo.max) }))
+                        if (error) setErrores(prev => ({ ...prev, [campo.key]: undefined }))
+                      }}
+                      placeholder={campo.placeholder}
+                      maxLength={campo.max}
+                      type={'type' in campo ? campo.type : 'text'}
+                      inputMode={'inputMode' in campo ? campo.inputMode : undefined}
+                      autoComplete={'autoComplete' in campo ? campo.autoComplete : undefined}
+                      aria-invalid={Boolean(error)}
+                      style={{
+                        background: '#111', border: `1px solid ${error ? '#ff6b6b' : '#262626'}`, borderRadius: '10px',
+                        color: '#fff', padding: '10px 12px', fontSize: '14px', outline: 'none',
+                      }}
+                    />
+                    {error && <span style={{ color: '#ff6b6b' }}>{error}</span>}
+                  </label>
+                )
+              })}
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#aaa', gridColumn: '1 / -1' }}>
+                Notas (opcional)
+                <textarea value={notas} onChange={e => setNotas(e.target.value.slice(0, 500))} rows={2}
+                  style={{ background: '#111', border: '1px solid #262626', borderRadius: '10px', color: '#fff', padding: '10px 12px', fontSize: '14px', resize: 'vertical' }} />
+              </label>
+            </div>
+            {errorEnvio && <p role="alert" style={{ color: '#ff6b6b', fontSize: '13px', margin: '14px 0 0' }}>{errorEnvio}</p>}
+            <button
+              type="submit"
+              disabled={enviando || !cotizacion || noDisponibles.length > 0}
+              style={{
+                marginTop: '16px', width: '100%', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '12px',
+                padding: '14px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', opacity: enviando || !cotizacion || noDisponibles.length ? 0.5 : 1,
+              }}
+            >
+              {enviando ? 'Guardando pedido…' : cotizacion ? `Hacer pedido · ${fmt(cotizacion.total)}` : 'Hacer pedido'}
+            </button>
+            <p style={{ fontSize: '12px', color: '#777', margin: '10px 0 0', lineHeight: 1.5 }}>
+              El pago se acuerda por WhatsApp. Enviamos tu pedido cuando confirmamos el pago.
+            </p>
+          </form>
+        </div>
+      )}
+    </main>
+  )
+}

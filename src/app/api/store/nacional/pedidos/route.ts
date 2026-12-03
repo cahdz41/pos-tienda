@@ -1,0 +1,89 @@
+import { NextResponse } from 'next/server'
+import { createAdminClient } from '@/lib/supabase-admin'
+import { limpiarEnvio, validarEnvio } from '@/lib/datosEnvio'
+import { cotizacionPublica, leerLineas, validarCarrito } from '@/lib/pedidoNacional'
+import { TsnApiError } from '@/lib/tsnApi'
+
+/**
+ * POST { envio: {...}, items: [{ id, cantidad }], notas? }
+ * Guarda el pedido nacional como "pendiente de pago". NO se manda a TSN aquí:
+ * el dueño lo envía desde su panel cuando confirma el pago.
+ */
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => null)
+
+    const errores = validarEnvio(body?.envio ?? {})
+    if (Object.keys(errores).length) {
+      return NextResponse.json({ error: 'Revisa los datos de envío.', campos: errores }, { status: 400 })
+    }
+    const envio = limpiarEnvio(body.envio)
+
+    const pedidas = leerLineas(body?.items)
+    if (!pedidas) return NextResponse.json({ error: 'El carrito no es válido o está vacío.' }, { status: 400 })
+
+    const resultado = await validarCarrito(pedidas, true)
+    if (!resultado.ok) {
+      return NextResponse.json({ error: resultado.error, no_disponibles: resultado.noDisponibles }, { status: 409 })
+    }
+    const { lineas, cotizacion } = resultado
+    const notas = typeof body?.notas === 'string' ? body.notas.trim().slice(0, 500) || null : null
+
+    const customerId = await clienteDeLaSesion(request)
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createAdminClient() as any
+    const { data, error } = await supabase
+      .from('store_national_orders')
+      .insert({
+        customer_id: customerId,
+        customer_name: envio.nombre,
+        customer_phone: envio.telefono,
+        customer_email: envio.email,
+        shipping: envio,
+        items: lineas,
+        subtotal: cotizacion.subtotal,
+        shipping_cost: cotizacion.costo_envio,
+        total: cotizacion.total,
+        weight_kg: cotizacion.peso_kg,
+        shipping_labels: cotizacion.guias,
+        free_shipping: cotizacion.envio_gratis,
+        estimated_profit: cotizacion.ganancia_neta,
+        notes: notas,
+      })
+      .select('id, folio, total, created_at')
+      .single()
+    if (error) throw error
+
+    return NextResponse.json({
+      pedido: {
+        folio: data.folio,
+        total: Number(data.total),
+        creado: data.created_at,
+        lineas: lineas.map(l => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio })),
+        cotizacion: cotizacionPublica(cotizacion),
+      },
+    }, { status: 201 })
+  } catch (error) {
+    console.error('Error en POST /api/store/nacional/pedidos:', error)
+    const mensaje = error instanceof TsnApiError ? error.message : 'No se pudo guardar tu pedido. Intenta de nuevo.'
+    return NextResponse.json({ error: mensaje }, { status: error instanceof TsnApiError ? 503 : 500 })
+  }
+}
+
+/** Si el cliente inició sesión en la tienda, liga el pedido a su cuenta. */
+async function clienteDeLaSesion(request: Request): Promise<string | null> {
+  const authorization = request.headers.get('authorization') ?? ''
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : ''
+  if (!token) return null
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createAdminClient() as any
+    const { data: { user } } = await supabase.auth.getUser(token)
+    if (!user) return null
+    const { data } = await supabase.from('store_customers').select('id').eq('id', user.id).maybeSingle()
+    return data?.id ?? null
+  } catch {
+    return null
+  }
+}

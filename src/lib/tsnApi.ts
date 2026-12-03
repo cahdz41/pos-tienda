@@ -1,0 +1,160 @@
+import 'server-only'
+
+// Cliente de la API de socios de TSN (catálogo de envío nacional / dropshipping).
+// La llave (TSN_API_KEY) solo vive en el servidor: el precio de distribuidor nunca
+// debe llegar al navegador.
+//
+// Variables de entorno:
+//   TSN_API_URL  p. ej. https://sistemadeinventariomayoristas.vercel.app/api/v1
+//                (en desarrollo: http://localhost:3000/api/v1)
+//   TSN_API_KEY  llave del socio creada en el panel de TSN (Socios → Llaves de API)
+
+export interface TsnProducto {
+  id: string
+  nombre: string
+  marca: string | null
+  categoria: string | null
+  en_oferta: boolean
+  es_combo: boolean
+  restringido: boolean
+  foto_url: string | null
+  precio_distribuidor: number
+  precio_publico_sugerido: number
+  ganancia: number
+  participa_envio_gratis: boolean
+  disponibilidad: 'disponible' | 'pocas_piezas' | 'agotado'
+  peso_kg: number
+  peso_fuente: string
+  actualizado: string | null
+}
+
+export interface TsnDatosEnvio {
+  nombre: string
+  email: string
+  calle: string
+  numero_exterior: string
+  numero_interior: string
+  colonia: string
+  codigo_postal: string
+  ciudad: string
+  municipio: string
+  estado: string
+  telefono: string
+  referencias: string
+}
+
+export interface TsnPedido {
+  folio: number
+  referencia: string | null
+  estado: 'nuevo' | 'cotizado' | 'pagado' | 'enviado' | 'cancelado'
+  total_distribuidor: number
+  total_publico_sugerido: number
+  peso_kg: number | null
+  paqueteria: string | null
+  numero_guia: string | null
+  creado: string
+}
+
+export class TsnApiError extends Error {
+  constructor(message: string, readonly status: number, readonly codigo: string, readonly campos?: Record<string, string>) {
+    super(message)
+  }
+}
+
+/** Minutos que se reutiliza el catálogo antes de volver a pedirlo a TSN. */
+const CATALOGO_REVALIDAR_S = 15 * 60
+
+export function tsnConfigurado(): boolean {
+  return Boolean(process.env.TSN_API_URL && process.env.TSN_API_KEY)
+}
+
+async function llamar<T>(ruta: string, init: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } } = {}): Promise<T> {
+  const base = process.env.TSN_API_URL?.replace(/\/+$/, '')
+  const llave = process.env.TSN_API_KEY
+  if (!base || !llave) throw new TsnApiError('El catálogo nacional no está configurado (faltan TSN_API_URL / TSN_API_KEY).', 503, 'sin_configurar')
+
+  let response: Response
+  try {
+    response = await fetch(`${base}${ruta}`, {
+      ...init,
+      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${llave}`, Accept: 'application/json' },
+      signal: init.signal ?? AbortSignal.timeout(20_000),
+    })
+  } catch {
+    throw new TsnApiError('No se pudo conectar con el catálogo nacional. Intenta en un momento.', 503, 'sin_conexion')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = data?.error ?? {}
+    throw new TsnApiError(error.mensaje || `Error ${response.status} del catálogo nacional`, response.status, error.codigo || 'error', error.campos)
+  }
+  return data as T
+}
+
+/** Catálogo completo (todas las páginas), sin agotados ni productos restringidos. */
+export async function catalogoTsn(): Promise<TsnProducto[]> {
+  const productos: TsnProducto[] = []
+  for (let pagina = 1; pagina <= 20; pagina++) {
+    const data = await llamar<{ paginas: number; productos: TsnProducto[] }>(
+      `/catalogo?pagina=${pagina}&por_pagina=500&disponibles=1&sin_restringidos=1`,
+      { next: { revalidate: CATALOGO_REVALIDAR_S, tags: ['tsn-catalogo'] } },
+    )
+    productos.push(...data.productos)
+    if (pagina >= data.paginas) break
+  }
+  return productos
+}
+
+/** Un producto al momento (sin caché): para validar precios y stock antes de guardar un pedido. */
+export async function productoTsn(id: string): Promise<TsnProducto | null> {
+  try {
+    const data = await llamar<{ producto: TsnProducto }>(`/catalogo/${encodeURIComponent(id)}`, { cache: 'no-store' })
+    return data.producto
+  } catch (error) {
+    if (error instanceof TsnApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+export async function crearPedidoTsn(pedido: {
+  referencia: string
+  vendedor: string
+  envio: TsnDatosEnvio
+  lineas: { producto_id: string; cantidad: number }[]
+}): Promise<{ repetido: boolean; pedido: TsnPedido }> {
+  return llamar('/pedidos', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pedido),
+  })
+}
+
+export async function pedidoTsn(referencia: string): Promise<TsnPedido | null> {
+  try {
+    const data = await llamar<{ pedido: TsnPedido }>(`/pedidos/ref:${encodeURIComponent(referencia)}`, { cache: 'no-store' })
+    return data.pedido
+  } catch (error) {
+    if (error instanceof TsnApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+/** Lo que sí puede ver el cliente: sin precio de distribuidor ni ganancia. */
+export function productoPublico(p: TsnProducto) {
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    marca: p.marca,
+    categoria: p.categoria,
+    en_oferta: p.en_oferta,
+    es_combo: p.es_combo,
+    foto_url: p.foto_url,
+    precio: p.precio_publico_sugerido,
+    participa_envio_gratis: p.participa_envio_gratis,
+    pocas_piezas: p.disponibilidad === 'pocas_piezas',
+    peso_kg: p.peso_kg,
+  }
+}
+
+export type ProductoNacional = ReturnType<typeof productoPublico>

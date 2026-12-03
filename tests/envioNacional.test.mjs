@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { cotizarEnvio } from '../src/lib/envioNacional.ts'
+
+const linea = (over = {}) => ({
+  cantidad: 1,
+  precio_publico: 749,
+  precio_distribuidor: 439,
+  peso_kg: 0.6,
+  participa_envio_gratis: true,
+  ...over,
+})
+
+test('carrito vacío: sin guías ni costo', () => {
+  const c = cotizarEnvio([])
+  assert.equal(c.guias, 0)
+  assert.equal(c.costo_envio, 0)
+  assert.equal(c.total, 0)
+})
+
+test('menos de 3 piezas que participan: cobra $169', () => {
+  const c = cotizarEnvio([linea({ cantidad: 2 })])
+  assert.equal(c.envio_gratis, false)
+  assert.equal(c.costo_envio, 169)
+  assert.equal(c.faltan_para_gratis, 1)
+  assert.equal(c.total, 749 * 2 + 169)
+})
+
+test('3 piezas que participan y ligeras: envío gratis', () => {
+  const c = cotizarEnvio([linea({ cantidad: 3 })])
+  assert.equal(c.envio_gratis, true)
+  assert.equal(c.costo_envio, 0)
+  assert.equal(c.guias, 1)
+  assert.equal(c.faltan_para_gratis, 0)
+})
+
+test('piezas que no participan no cuentan para el envío gratis', () => {
+  const c = cotizarEnvio([
+    linea({ cantidad: 2 }),
+    linea({ cantidad: 5, participa_envio_gratis: false, precio_publico: 300, precio_distribuidor: 250 }),
+  ])
+  assert.equal(c.piezas_participantes, 2)
+  assert.equal(c.envio_gratis, false)
+  assert.equal(c.costo_envio, 169)
+})
+
+test('pasa de 5 kg con ganancia suficiente: sigue gratis aunque sean 2 guías', () => {
+  // 3 proteínas de 2.6 kg con $400 de ganancia c/u: 7.8 kg → 2 guías ($320), ganancia 1200.
+  const c = cotizarEnvio([linea({ cantidad: 3, peso_kg: 2.6, precio_publico: 1499, precio_distribuidor: 1099 })])
+  assert.equal(c.guias, 2)
+  assert.equal(c.envio_gratis, true)
+  assert.equal(c.costo_envio, 0)
+})
+
+test('pasa de 5 kg y la ganancia no alcanza: primera guía gratis, la extra se cobra', () => {
+  // 3 piezas de 2.6 kg con $150 de ganancia: 2 guías ($320) y ganancia 450 → quedan 130 < 290.
+  const c = cotizarEnvio([linea({ cantidad: 3, peso_kg: 2.6, precio_publico: 900, precio_distribuidor: 750 })])
+  assert.equal(c.guias, 2)
+  assert.equal(c.envio_gratis, false)
+  assert.equal(c.costo_envio, 169)
+})
+
+test('sin envío gratis y 11 kg: 3 guías', () => {
+  const c = cotizarEnvio([linea({ cantidad: 1, peso_kg: 11, participa_envio_gratis: false })])
+  assert.equal(c.guias, 3)
+  assert.equal(c.costo_envio, 169 * 3)
+})
+
+test('exactamente 5 kg es una sola guía', () => {
+  const c = cotizarEnvio([linea({ cantidad: 2, peso_kg: 2.5, participa_envio_gratis: false })])
+  assert.equal(c.guias, 1)
+})

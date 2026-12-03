@@ -1,0 +1,124 @@
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
+import { requireOwner } from '@/lib/ownerApiAuth'
+import { createAdminClient } from '@/lib/supabase-admin'
+import { crearPedidoTsn, pedidoTsn, TsnApiError, type TsnDatosEnvio } from '@/lib/tsnApi'
+
+// Panel del dueño para pedidos nacionales (solo rol owner).
+// GET            → últimos 200 pedidos
+// PATCH { id, accion }
+//   'pagado'          marca pagado y lo manda a TSN como pre-pedido
+//   'reenviar_tsn'    reintenta el envío a TSN (mismo número de referencia: no se duplica)
+//   'actualizar_tsn'  trae estado, paquetería y guía desde TSN
+//   'entregado'       marca entregado
+//   'cancelar'        cancela (solo si aún no se mandó a TSN)
+
+const COLUMNAS = 'id, folio, customer_name, customer_phone, customer_email, shipping, items, subtotal, shipping_cost, total, weight_kg, shipping_labels, free_shipping, estimated_profit, status, notes, tsn_reference, tsn_folio, tsn_status, tsn_carrier, tsn_tracking, paid_at, sent_to_tsn_at, created_at'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const VENDEDOR = 'Chocholand'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = () => createAdminClient() as any
+
+export async function GET(request: NextRequest) {
+  const auth = await requireOwner(request)
+  if (!auth.ok) return auth.response
+  const { data, error } = await db()
+    .from('store_national_orders')
+    .select(COLUMNAS)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) {
+    console.error('Error en GET /api/store/nacional/admin:', error)
+    return NextResponse.json({ error: 'No se pudieron cargar los pedidos nacionales. ¿Ya se ejecutó sql/pedidos_nacionales.sql?' }, { status: 500 })
+  }
+  return NextResponse.json({ pedidos: data ?? [] })
+}
+
+export async function PATCH(request: NextRequest) {
+  const auth = await requireOwner(request)
+  if (!auth.ok) return auth.response
+
+  const body = await request.json().catch(() => null)
+  if (typeof body?.id !== 'string' || !UUID.test(body.id)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 })
+
+  const supabase = db()
+  const { data: pedido, error } = await supabase.from('store_national_orders').select(COLUMNAS).eq('id', body.id).maybeSingle()
+  if (error) return NextResponse.json({ error: 'No se pudo leer el pedido' }, { status: 500 })
+  if (!pedido) return NextResponse.json({ error: 'El pedido no existe' }, { status: 404 })
+
+  const actualizar = async (cambios: Record<string, unknown>) => {
+    const { data, error: updateError } = await supabase
+      .from('store_national_orders')
+      .update({ ...cambios, updated_at: new Date().toISOString() })
+      .eq('id', pedido.id)
+      .select(COLUMNAS)
+      .single()
+    if (updateError) throw updateError
+    return data
+  }
+
+  try {
+    switch (body.accion) {
+      case 'pagado':
+      case 'reenviar_tsn': {
+        if (pedido.status === 'cancelled') return NextResponse.json({ error: 'El pedido está cancelado' }, { status: 409 })
+        if (pedido.tsn_folio) return NextResponse.json({ error: 'Este pedido ya se mandó a TSN' }, { status: 409 })
+        // La referencia se guarda ANTES de llamar a TSN: si algo falla a medias, el reintento
+        // usa la misma y TSN no duplica el pedido.
+        const referencia = pedido.tsn_reference ?? `chocholand-${pedido.folio}`
+        let actual = await actualizar({
+          status: 'paid',
+          paid_at: pedido.paid_at ?? new Date().toISOString(),
+          tsn_reference: referencia,
+        })
+        try {
+          const { pedido: enTsn } = await crearPedidoTsn({
+            referencia,
+            vendedor: VENDEDOR,
+            envio: pedido.shipping as TsnDatosEnvio,
+            lineas: (pedido.items as { tsn_product_id: string; cantidad: number }[])
+              .map(l => ({ producto_id: l.tsn_product_id, cantidad: l.cantidad })),
+          })
+          actual = await actualizar({
+            status: 'sent_to_tsn',
+            sent_to_tsn_at: new Date().toISOString(),
+            tsn_folio: enTsn.folio,
+            tsn_status: enTsn.estado,
+          })
+          return NextResponse.json({ pedido: actual })
+        } catch (tsnError) {
+          const mensaje = tsnError instanceof TsnApiError ? tsnError.message : 'No se pudo conectar con TSN'
+          // Queda como "pagado" para reintentar con el mismo botón.
+          return NextResponse.json({ pedido: actual, error: `Pago registrado, pero TSN no recibió el pedido: ${mensaje}` }, { status: 502 })
+        }
+      }
+      case 'actualizar_tsn': {
+        if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido aún no se manda a TSN' }, { status: 409 })
+        const enTsn = await pedidoTsn(pedido.tsn_reference)
+        if (!enTsn) return NextResponse.json({ error: 'TSN no encuentra este pedido' }, { status: 404 })
+        const actual = await actualizar({
+          tsn_folio: enTsn.folio,
+          tsn_status: enTsn.estado,
+          tsn_carrier: enTsn.paqueteria,
+          tsn_tracking: enTsn.numero_guia,
+          ...(enTsn.estado === 'enviado' && pedido.status === 'sent_to_tsn' ? { status: 'shipped' } : {}),
+        })
+        return NextResponse.json({ pedido: actual })
+      }
+      case 'entregado':
+        return NextResponse.json({ pedido: await actualizar({ status: 'delivered' }) })
+      case 'cancelar':
+        if (pedido.tsn_folio) {
+          return NextResponse.json({ error: 'Ya se mandó a TSN: cancélalo primero con ellos.' }, { status: 409 })
+        }
+        return NextResponse.json({ pedido: await actualizar({ status: 'cancelled' }) })
+      default:
+        return NextResponse.json({ error: 'Acción no válida' }, { status: 400 })
+    }
+  } catch (err) {
+    console.error('Error en PATCH /api/store/nacional/admin:', err)
+    const mensaje = err instanceof TsnApiError ? err.message : 'No se pudo actualizar el pedido'
+    return NextResponse.json({ error: mensaje }, { status: 500 })
+  }
+}
