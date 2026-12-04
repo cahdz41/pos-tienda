@@ -1,11 +1,24 @@
 // Next.js 16: el archivo se llama proxy.ts (middleware.ts está deprecado desde v16.0)
 // La función se llama proxy() no middleware()
 // La protección real de auth ocurre en el client-side layout (AuthContext).
-// Este proxy es minimal — solo para lógica server-side futura.
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
+// La tienda pública vive en chocholand.cloud. Si alguien entra a la tienda por el dominio
+// viejo, lo mandamos al bueno (301: Google también se queda con chocholand.cloud).
+// El POS (todo lo que no es /tienda) sigue funcionando en el dominio viejo.
+const DOMINIO_VIEJO = 'pos-storeonline.duckdns.org'
+const DOMINIO_TIENDA = 'chocholand.cloud'
+const esPublica = (ruta: string) =>
+  ruta === '/tienda' || ruta.startsWith('/tienda/') || ruta === '/sitemap.xml' || ruta === '/robots.txt'
+
 export function proxy(request: NextRequest) {
+  const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0].trim().toLowerCase().replace(/:\d+$/, '')
+  const { pathname, search } = request.nextUrl
+  if (host === DOMINIO_VIEJO && esPublica(pathname)) {
+    return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
+  }
   return NextResponse.next()
 }
 
