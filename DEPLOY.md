@@ -271,7 +271,16 @@ CLOUDINARY_API_SECRET=<tu_cloudinary_secret>
 GEMINI_API_KEY=<tu_gemini_key>
 TELEGRAM_BOT_TOKEN=<tu_telegram_bot_token>
 TELEGRAM_ADMIN_CHAT_ID=<tu_telegram_chat_id>
+
+# ── Envíos a todo México (catálogo de TSN) ───────────────────────────────────
+TSN_API_URL=https://sistemadeinventariomayoristas.vercel.app/api/v1
+TSN_API_KEY=<llave del socio Chocholand en TSN: /admin/socios → Llaves de API>
+NEXT_PUBLIC_ENVIO_NACIONAL=1
 ```
+
+> `NEXT_PUBLIC_ENVIO_NACIONAL` se mete al compilar: después de cambiarla hay que correr
+> `npm run build` y `pm2 reload pos-v2` (no basta con reiniciar).
+> La llave de TSN solo funciona mientras la membresía del socio Chocholand esté vigente.
 
 > Los valores reales están en `.env.local` de tu PC (nunca se commitean).  
 > Si cambias alguna variable, debes hacer `pm2 restart pos-v2` después de editar el archivo.
