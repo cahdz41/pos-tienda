@@ -6,8 +6,8 @@ import StoreNav from '@/components/tienda/StoreNav'
 import CartDrawer from '@/components/tienda/CartDrawer'
 import ChatWidget from '@/components/tienda/ChatWidget'
 import Footer from '@/components/tienda/Footer'
+import { SITE_URL } from '@/lib/site'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pos-storeonline.duckdns.org'
 const OG_IMAGE = `${SITE_URL}/og-tienda.png`
 
 const dmSans = DM_Sans({

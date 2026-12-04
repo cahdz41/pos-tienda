@@ -179,9 +179,9 @@ export default function CarritoNacionalPage() {
     }
   }
 
-  const tarjeta: React.CSSProperties = { background: '#0D0D0D', border: '1px solid #1A1A1A', borderRadius: '16px', padding: '20px' }
+  const tarjeta: React.CSSProperties = { background: '#FFFFFF', border: '1px solid #ECEAE5', borderRadius: '18px', padding: '20px' }
   const titulo: React.CSSProperties = {
-    fontFamily: 'var(--font-barlow-condensed, system-ui)', fontWeight: 800, color: '#fff', margin: '0 0 16px',
+    fontFamily: 'var(--font-barlow-condensed, system-ui)', fontWeight: 800, color: '#141414', margin: '0 0 16px',
     fontSize: '24px', letterSpacing: '-0.5px',
   }
 
@@ -191,11 +191,11 @@ export default function CarritoNacionalPage() {
       <main style={{ maxWidth: '640px', margin: '0 auto', padding: '48px 20px 96px' }}>
         <div role="status" style={{ ...tarjeta, borderColor: 'rgba(22,163,74,0.4)' }}>
           <h1 style={titulo}>¡Pedido N-{pedido.folio} recibido!</h1>
-          <p style={{ color: 'rgba(255,255,255,0.8)', lineHeight: 1.6, margin: '0 0 12px' }}>
-            Total a pagar: <strong style={{ color: '#fff' }}>{fmt(pedido.total)}</strong>
+          <p style={{ color: '#4A4A4A', lineHeight: 1.6, margin: '0 0 12px' }}>
+            Total a pagar: <strong style={{ color: '#141414' }}>{fmt(pedido.total)}</strong>
             {creado.modo === 'local_tienda' ? ' (recoges en tienda)' : pedido.cotizacion.envio_gratis ? ' (envío gratis)' : ` (incluye ${fmt(pedido.cotizacion.costo_envio)} de envío)`}.
           </p>
-          <p style={{ color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, margin: '0 0 20px' }}>
+          <p style={{ color: '#4A4A4A', lineHeight: 1.6, margin: '0 0 20px' }}>
             Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago.{' '}
             {creado.modo === 'paqueteria'
               ? 'Tu pedido se envía en cuanto confirmemos el pago y te mandamos el número de guía.'
@@ -206,12 +206,12 @@ export default function CarritoNacionalPage() {
           <button
             type="button"
             onClick={() => openWhatsApp(WA_NUMBER, mensajeWhatsApp(pedido, creado.envio, creado.modo))}
-            style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', width: '100%' }}
+            style={{ background: '#16a34a', color: '#FFFFFF', border: 'none', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', width: '100%' }}
           >
             Pagar por WhatsApp
           </button>
           <p style={{ marginTop: '16px', textAlign: 'center' }}>
-            <Link href="/tienda/nacional" style={{ color: '#888', fontSize: '13px', textDecoration: 'none' }}>Seguir comprando</Link>
+            <Link href="/tienda/nacional" style={{ color: '#6B6B6B', fontSize: '13px', textDecoration: 'none' }}>Seguir comprando</Link>
           </p>
         </div>
       </main>
@@ -221,16 +221,16 @@ export default function CarritoNacionalPage() {
   return (
     <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 20px 96px' }}>
       <div style={{ marginBottom: '20px' }}>
-        <Link href="/tienda/nacional" style={{ fontSize: '13px', color: '#666', textDecoration: 'none' }}>← Seguir comprando</Link>
+        <Link href="/tienda/nacional" style={{ fontSize: '13px', color: '#5F5F5F', textDecoration: 'none' }}>← Seguir comprando</Link>
       </div>
       <h1 style={{ ...titulo, fontSize: 'clamp(28px, 4vw, 40px)' }}>Tu pedido</h1>
 
       {!cart.hydrated ? (
-        <p role="status" style={{ color: '#888' }}>Cargando carrito…</p>
+        <p role="status" style={{ color: '#6B6B6B' }}>Cargando carrito…</p>
       ) : cart.items.length === 0 ? (
         <div style={tarjeta}>
-          <p style={{ color: 'rgba(255,255,255,0.75)', margin: '0 0 12px' }}>Tu carrito de envío nacional está vacío.</p>
-          <Link href="/tienda/nacional" style={{ color: '#ff5050', fontWeight: 700, textDecoration: 'none' }}>Ver productos con envío a todo México →</Link>
+          <p style={{ color: '#4A4A4A', margin: '0 0 12px' }}>Tu carrito de envío nacional está vacío.</p>
+          <Link href="/tienda/nacional" style={{ color: '#C8102E', fontWeight: 700, textDecoration: 'none' }}>Ver productos con envío a todo México →</Link>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: '20px', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', alignItems: 'start' }}>
@@ -241,64 +241,64 @@ export default function CarritoNacionalPage() {
                 const agotado = noDisponibles.includes(item.id)
                 return (
                   <li key={item.clave} style={{ display: 'flex', gap: '12px', alignItems: 'center', opacity: agotado ? 0.6 : 1 }}>
-                    <div style={{ width: '64px', height: '64px', flexShrink: 0, background: '#111', borderRadius: '10px', overflow: 'hidden' }}>
+                    <div style={{ width: '64px', height: '64px', flexShrink: 0, background: '#FFFFFF', border: '1px solid #ECEAE5', borderRadius: '10px', overflow: 'hidden' }}>
                       {item.foto_url && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={cldUrl(item.foto_url, { width: 128 })} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                       )}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: '13px', color: '#eee', lineHeight: 1.35 }}>{item.nombre}</p>
-                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#aaa' }}>
-                        {fmt(item.precio)} {item.participa_envio_gratis && <span style={{ color: '#4ade80' }}>· 🚚 participa</span>}
+                      <p style={{ margin: 0, fontSize: '13px', color: '#141414', lineHeight: 1.35 }}>{item.nombre}</p>
+                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#6B6B6B' }}>
+                        {fmt(item.precio)} {item.participa_envio_gratis && <span style={{ color: '#15803D' }}>· 🚚 participa</span>}
                       </p>
                       {item.sabores?.length ? (
-                        <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '12px', color: '#bbb' }}>
+                        <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '12px', color: '#4A4A4A' }}>
                           {item.sabores.map((s, i) => <li key={i}>{s.nombre}</li>)}
-                          {item.incluye?.map((t, i) => <li key={`inc-${i}`} style={{ color: '#888' }}>Incluye: {t}</li>)}
+                          {item.incluye?.map((t, i) => <li key={`inc-${i}`} style={{ color: '#6B6B6B' }}>Incluye: {t}</li>)}
                         </ul>
                       ) : null}
                       {item.cantidad_minima && item.cantidad_minima > 1 ? (
-                        <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#888' }}>Mínimo {item.cantidad_minima} piezas</p>
+                        <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#6B6B6B' }}>Mínimo {item.cantidad_minima} piezas</p>
                       ) : null}
-                      {agotado && <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#ff6b6b' }}>Ya no está disponible: quítalo para continuar.</p>}
+                      {agotado && <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#B91C1C' }}>Ya no está disponible: quítalo para continuar.</p>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.clave, item.cantidad - 1)}
-                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>−</button>
-                      <span aria-live="polite" style={{ minWidth: '20px', textAlign: 'center', color: '#fff' }}>{item.cantidad}</span>
+                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #D9D6CF', background: '#FFFFFF', color: '#141414', cursor: 'pointer' }}>−</button>
+                      <span aria-live="polite" style={{ minWidth: '20px', textAlign: 'center', color: '#141414' }}>{item.cantidad}</span>
                       <button type="button" aria-label={`Agregar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.clave, item.cantidad + 1)}
-                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>+</button>
+                        style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #D9D6CF', background: '#FFFFFF', color: '#141414', cursor: 'pointer' }}>+</button>
                     </div>
                   </li>
                 )
               })}
             </ul>
 
-            <div style={{ borderTop: '1px solid #1E1E1E', marginTop: '18px', paddingTop: '14px', fontSize: '14px', color: 'rgba(255,255,255,0.8)' }}>
+            <div style={{ borderTop: '1px solid #ECEAE5', marginTop: '18px', paddingTop: '14px', fontSize: '14px', color: '#4A4A4A' }}>
               {errorCarrito ? (
-                <p role="alert" style={{ color: '#ff6b6b', margin: 0 }}>{errorCarrito}</p>
+                <p role="alert" style={{ color: '#B91C1C', margin: 0 }}>{errorCarrito}</p>
               ) : !cotizacion ? (
-                <p role="status" style={{ margin: 0, color: '#888' }}>{cotizando ? 'Calculando envío…' : ''}</p>
+                <p role="status" style={{ margin: 0, color: '#6B6B6B' }}>{cotizando ? 'Calculando envío…' : ''}</p>
               ) : (
                 <>
                   <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><span>Subtotal</span><span>{fmt(cotizacion.subtotal)}</span></p>
                   <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}>
                     <span>{modo === 'local_tienda' ? 'Recoger en tienda' : 'Envío'}</span>
-                    <span style={{ color: cotizacion.envio_gratis ? '#4ade80' : undefined }}>{cotizacion.envio_gratis ? 'GRATIS' : fmt(cotizacion.costo_envio)}</span>
+                    <span style={{ color: cotizacion.envio_gratis ? '#15803D' : undefined }}>{cotizacion.envio_gratis ? 'GRATIS' : fmt(cotizacion.costo_envio)}</span>
                   </p>
                   {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis > 0 && (
-                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#F0B429' }}>
+                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#B45309' }}>
                       Agrega {cotizacion.faltan_para_gratis} producto{cotizacion.faltan_para_gratis === 1 ? '' : 's'} con 🚚 para envío gratis
                       (se necesitan {ENVIO_GRATIS_PIEZAS}).
                     </p>
                   )}
                   {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis === 0 && cotizacion.guias > 1 && (
-                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#F0B429' }}>
+                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#B45309' }}>
                       Tu pedido pesa {cotizacion.peso_kg} kg y va en {cotizacion.guias} paquetes: el primero va gratis.
                     </p>
                   )}
-                  <p style={{ display: 'flex', justifyContent: 'space-between', margin: '10px 0 0', fontSize: '18px', fontWeight: 800, color: '#fff' }}>
+                  <p style={{ display: 'flex', justifyContent: 'space-between', margin: '10px 0 0', fontSize: '18px', fontWeight: 800, color: '#141414' }}>
                     <span>Total</span><span>{fmt(cotizacion.total)}</span>
                   </p>
                 </>
@@ -315,13 +315,13 @@ export default function CarritoNacionalPage() {
                   return (
                     <label key={op.modo} style={{
                       display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer', padding: '12px 14px', borderRadius: '12px',
-                      border: `1px solid ${activo ? '#16a34a' : '#2a2a2a'}`, background: activo ? 'rgba(22,163,74,0.1)' : '#111',
+                      border: `1px solid ${activo ? '#16a34a' : '#E1DED7'}`, background: activo ? '#F0FDF4' : '#FFFFFF',
                     }}>
                       <input type="radio" name="modo_entrega" value={op.modo} checked={activo} onChange={() => elegirModo(op.modo)}
                         style={{ marginTop: '3px', accentColor: '#16a34a' }} />
                       <span>
-                        <span style={{ display: 'block', color: '#fff', fontSize: '14px', fontWeight: 700 }}>{op.titulo}</span>
-                        <span style={{ display: 'block', color: '#aaa', fontSize: '12px', marginTop: '2px' }}>{op.detalle}</span>
+                        <span style={{ display: 'block', color: '#141414', fontSize: '14px', fontWeight: 700 }}>{op.titulo}</span>
+                        <span style={{ display: 'block', color: '#6B6B6B', fontSize: '12px', marginTop: '2px' }}>{op.detalle}</span>
                       </span>
                     </label>
                   )
@@ -334,7 +334,7 @@ export default function CarritoNacionalPage() {
               {camposRequeridos(soloContacto).map(campo => {
                 const error = errores[campo.key]
                 return (
-                  <label key={campo.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#aaa', gridColumn: campo.key === 'referencias' ? '1 / -1' : undefined }}>
+                  <label key={campo.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#6B6B6B', gridColumn: campo.key === 'referencias' ? '1 / -1' : undefined }}>
                     {campo.label}
                     <input
                       value={envio[campo.key]}
@@ -350,34 +350,39 @@ export default function CarritoNacionalPage() {
                       autoComplete={'autoComplete' in campo ? campo.autoComplete : undefined}
                       aria-invalid={Boolean(error)}
                       style={{
-                        background: '#111', border: `1px solid ${error ? '#ff6b6b' : '#262626'}`, borderRadius: '10px',
-                        color: '#fff', padding: '10px 12px', fontSize: '14px', outline: 'none',
+                        background: '#FFFFFF', border: `1px solid ${error ? '#B91C1C' : '#D9D6CF'}`, borderRadius: '10px',
+                        color: '#141414', padding: '10px 12px', fontSize: '14px', outline: 'none',
                       }}
                     />
-                    {error && <span style={{ color: '#ff6b6b' }}>{error}</span>}
+                    {error && <span style={{ color: '#B91C1C' }}>{error}</span>}
                   </label>
                 )
               })}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#aaa', gridColumn: '1 / -1' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#6B6B6B', gridColumn: '1 / -1' }}>
                 Notas (opcional)
                 <textarea value={notas} onChange={e => setNotas(e.target.value.slice(0, 500))} rows={2}
-                  style={{ background: '#111', border: '1px solid #262626', borderRadius: '10px', color: '#fff', padding: '10px 12px', fontSize: '14px', resize: 'vertical' }} />
+                  style={{ background: '#FFFFFF', border: '1px solid #D9D6CF', borderRadius: '10px', color: '#141414', padding: '10px 12px', fontSize: '14px', resize: 'vertical' }} />
               </label>
             </div>
-            {errorEnvio && <p role="alert" style={{ color: '#ff6b6b', fontSize: '13px', margin: '14px 0 0' }}>{errorEnvio}</p>}
+            {errorEnvio && <p role="alert" style={{ color: '#B91C1C', fontSize: '13px', margin: '14px 0 0' }}>{errorEnvio}</p>}
             <button
               type="submit"
               disabled={enviando || !cotizacion || noDisponibles.length > 0}
               style={{
-                marginTop: '16px', width: '100%', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '12px',
+                marginTop: '16px', width: '100%', background: '#141414', color: '#FFFFFF', border: 'none', borderRadius: '12px',
                 padding: '14px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', opacity: enviando || !cotizacion || noDisponibles.length ? 0.5 : 1,
               }}
             >
               {enviando ? 'Guardando pedido…' : cotizacion ? `Hacer pedido · ${fmt(cotizacion.total)}` : 'Hacer pedido'}
             </button>
-            <p style={{ fontSize: '12px', color: '#777', margin: '10px 0 0', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '12px', color: '#6B6B6B', margin: '10px 0 0', lineHeight: 1.5 }}>
               El pago se acuerda por WhatsApp. {modo === 'paqueteria' ? 'Enviamos tu pedido cuando confirmamos el pago.' : 'Preparamos tu pedido cuando confirmamos el pago.'}
             </p>
+            <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: '12px 14px', background: '#F6F4EF', borderRadius: '12px', fontSize: '12.5px', color: '#4A4A4A', lineHeight: 1.6 }}>
+              <li>💬 Revisamos tu pedido contigo por WhatsApp antes de que pagues.</li>
+              <li>📦 {modo === 'paqueteria' ? 'Te mandamos tu número de guía para rastrear el paquete.' : 'Tienda física: 15 de Mayo 5B, Centro, Querétaro.'}</li>
+              <li>🔒 Tus datos solo se usan para entregarte tu pedido.</li>
+            </ul>
           </form>
         </div>
       )}

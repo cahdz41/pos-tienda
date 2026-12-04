@@ -4,12 +4,12 @@ import Link from 'next/link'
 import PackageFlavorSelector from '@/components/tienda/PackageFlavorSelector'
 import type { StoreVariant, Package, PackageProduct } from '@/types'
 import type { Metadata } from 'next'
+import { SITE_URL } from '@/lib/site'
 
 interface Props {
   params: Promise<{ packageId: string }>
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://chocholand.com'
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { packageId } = await params

@@ -2,14 +2,32 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { catalogoTsn, productoPublico, tsnConfigurado, type ProductoNacional } from '@/lib/tsnApi'
 import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { SITE_URL } from '@/lib/site'
+import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
+import {
+  ComoComprar, Contacto, JsonLd, PreguntasFrecuentes, SellosConfianza, jsonLdPreguntas, jsonLdTienda,
+} from '@/components/tienda/nacional/InfoNacional'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://chocholand.cloud'
+const TITULO = 'Suplementos con envío a todo México — Chocholand'
+const DESCRIPCION = `Proteínas, creatinas, pre-entrenos, vitaminas y combos con envío a domicilio a toda la República. Envío gratis llevando ${ENVIO_GRATIS_PIEZAS} productos participantes. Entrega local en Querétaro.`
+const URL_PAGINA = `${SITE_URL}/tienda/nacional`
+const OG = `${SITE_URL}/og-tienda.png`
 
 export const metadata: Metadata = {
-  title: 'Envíos a todo México — Chocholand',
-  description: 'Suplementos con envío a domicilio a toda la República Mexicana y entrega local en Querétaro. Envío gratis llevando 3 productos participantes.',
-  alternates: { canonical: `${SITE_URL}/tienda/nacional` },
+  title: TITULO,
+  description: DESCRIPCION,
+  alternates: { canonical: URL_PAGINA },
+  openGraph: {
+    type: 'website',
+    url: URL_PAGINA,
+    siteName: 'Chocholand',
+    title: TITULO,
+    description: DESCRIPCION,
+    images: [{ url: OG, width: 1200, height: 630, alt: 'Chocholand Suplementos' }],
+    locale: 'es_MX',
+  },
+  twitter: { card: 'summary_large_image', title: TITULO, description: DESCRIPCION, images: [OG] },
 }
 
 // El catálogo se pide a TSN en el servidor (con caché de 15 min en lib/tsnApi).
@@ -29,43 +47,63 @@ export default async function NacionalPage() {
     error = 'Muy pronto podrás pedir aquí con envío a todo México.'
   }
 
-  return (
-    <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '32px 20px 120px' }}>
-      <div style={{ marginBottom: '20px' }}>
-        <Link href="/tienda" style={{ fontSize: '13px', color: '#666', textDecoration: 'none' }}>← Volver a la tienda</Link>
-      </div>
-      <p style={{
-        fontFamily: 'var(--font-barlow-condensed, system-ui)', fontSize: '11px', fontWeight: 700,
-        letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(200,20,20,0.8)', margin: '0 0 8px',
-      }}>
-        Catálogo para envíos nacionales
-      </p>
-      <h1 style={{
-        fontFamily: 'var(--font-barlow-condensed, system-ui)', fontWeight: 800,
-        fontSize: 'clamp(32px, 5vw, 52px)', color: '#fff', margin: '0 0 12px', lineHeight: 1.05, letterSpacing: '-1.5px',
-      }}>
-        Envíos a todo México
-      </h1>
-      <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '15px', lineHeight: 1.6, margin: '0 0 8px', maxWidth: '720px' }}>
-        🚚 <strong style={{ color: '#fff' }}>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos con la etiqueta
-        «Participa en envío gratis». Si no, el envío cuesta ${ENVIO_COSTO_GUIA}. Llega en 3 a 8 días hábiles.
-      </p>
-      <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '14px', lineHeight: 1.5, margin: '0 0 28px' }}>
-        📍 ¿Estás en Querétaro? Recógelo en tienda gratis o te lo llevamos a domicilio por ${ENVIO_LOCAL_COSTO}{' '}
-        (gratis con {ENVIO_GRATIS_PIEZAS} participantes). Listo en 2 días.{' '}
-        <Link href="/tienda/envios" style={{ color: '#ff5050', textDecoration: 'none' }}>Política de envíos</Link>
-      </p>
+  const migas = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Tienda', item: `${SITE_URL}/tienda` },
+      { '@type': 'ListItem', position: 2, name: 'Envíos a todo México', item: URL_PAGINA },
+    ],
+  }
+  // Los primeros productos como lista, para que Google entienda que es un catálogo.
+  const lista = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: productos.slice(0, 30).map((p, i) => ({
+      '@type': 'ListItem', position: i + 1, name: p.nombre, url: `${SITE_URL}${urlProductoNacional(p)}`,
+    })),
+  }
+  const cuantos = productos.length >= 100 ? `Más de ${Math.floor(productos.length / 100) * 100} productos` : 'Suplementos'
 
-      {error ? (
-        <div role="status" style={{
-          padding: '24px', borderRadius: '14px', background: 'rgba(255,255,255,0.03)',
-          border: '1px solid #1E1E1E', color: 'rgba(255,255,255,0.75)', fontSize: '15px',
-        }}>
-          {error}
+  return (
+    <>
+      <JsonLd data={jsonLdTienda()} />
+      <JsonLd data={migas} />
+      <JsonLd data={jsonLdPreguntas()} />
+      {productos.length > 0 && <JsonLd data={lista} />}
+
+      <header className="nx-hero">
+        <div className="nx-hero-in">
+          <nav aria-label="Ruta" className="nx-migas">
+            <Link href="/tienda">Tienda</Link><span aria-hidden="true"> / </span><span>Envíos a todo México</span>
+          </nav>
+          <p className="nx-eyebrow">Catálogo para envíos nacionales</p>
+          <h1 className="nx-h1">Suplementos con envío a todo México</h1>
+          <p className="nx-lead">
+            {cuantos} directo a tu domicilio. <strong>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos con la
+            etiqueta «Participa en envío gratis»; si no, el envío cuesta ${ENVIO_COSTO_GUIA}. Llega en 3 a 8 días hábiles.
+          </p>
+          <SellosConfianza />
+          <p className="nx-aviso">
+            📍 <strong>¿Estás en Querétaro?</strong> Recógelo gratis en tienda o te lo llevamos a domicilio por ${ENVIO_LOCAL_COSTO}{' '}
+            (gratis con {ENVIO_GRATIS_PIEZAS} participantes). Listo en 2 días. <Link href="/tienda/envios">Política de envíos</Link>
+          </p>
         </div>
-      ) : (
-        <NationalCatalog productos={productos} />
-      )}
-    </main>
+      </header>
+
+      <main className="nx-wrap">
+        {error ? (
+          <div role="status" style={{ padding: '24px', borderRadius: '14px', background: '#F6F4EF', color: '#4A4A4A', fontSize: '15px' }}>
+            {error}
+          </div>
+        ) : (
+          <NationalCatalog productos={productos} />
+        )}
+
+        <ComoComprar />
+        <PreguntasFrecuentes />
+        <Contacto />
+      </main>
+    </>
   )
 }

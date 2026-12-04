@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { SITE_URL } from '@/lib/site'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://chocholand.com'
 
 export const metadata: Metadata = {
   title: 'Política de Envíos — Chocholand',

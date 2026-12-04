@@ -10,12 +10,12 @@ import ProductAnalytics from '@/components/tienda/ProductAnalytics'
 import type { StoreProductContent } from '@/lib/storeProductContent'
 import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel'
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
+import { SITE_URL } from '@/lib/site'
 
 interface Props {
   params: Promise<{ productId: string }>
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://chocholand.com'
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { productId } = await params

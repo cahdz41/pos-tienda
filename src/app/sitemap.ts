@@ -1,7 +1,9 @@
 import { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
+import { SITE_URL } from '@/lib/site'
+import { catalogoTsn, tsnConfigurado } from '@/lib/tsnApi'
+import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pos-storeonline.duckdns.org'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createClient(
@@ -19,12 +21,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     {
-      url: `${SITE_URL}/tienda/carrito`,
+      url: `${SITE_URL}/tienda/nacional`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/tienda/envios`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
-      priority: 0.5,
+      priority: 0.4,
     },
   ]
+
+  const nacionales = await productosNacionales()
 
   // Productos visibles en tienda
   const { data: products, error } = await supabase
@@ -34,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .order('updated_at', { ascending: false })
 
   if (error || !products) {
-    return staticRoutes
+    return [...staticRoutes, ...nacionales]
   }
 
   const productRoutes: MetadataRoute.Sitemap = products.map(product => ({
@@ -44,5 +54,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }))
 
-  return [...staticRoutes, ...productRoutes]
+  return [...staticRoutes, ...productRoutes, ...nacionales]
+}
+
+/** Páginas de producto del catálogo nacional (catálogo de TSN, en caché 15 min). */
+async function productosNacionales(): Promise<MetadataRoute.Sitemap> {
+  if (!tsnConfigurado()) return []
+  try {
+    const catalogo = await catalogoTsn()
+    return catalogo.map(p => ({
+      url: `${SITE_URL}${urlProductoNacional(p)}`,
+      lastModified: p.actualizado ? new Date(p.actualizado) : new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
+    }))
+  } catch (error) {
+    console.error('sitemap: catálogo nacional', error)
+    return []
+  }
 }

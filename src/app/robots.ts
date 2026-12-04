@@ -1,13 +1,13 @@
 import { MetadataRoute } from 'next'
+import { SITE_URL } from '@/lib/site'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pos-storeonline.duckdns.org'
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/tienda', '/tienda/productos'],
-      disallow: ['/tienda/carrito', '/tienda/cuenta', '/tienda/auth'],
+      allow: ['/tienda', '/tienda/productos', '/tienda/nacional'],
+      disallow: ['/tienda/carrito', '/tienda/cuenta', '/tienda/auth', '/tienda/nacional/carrito', '/api/'],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   }

@@ -108,40 +108,31 @@ export default function ComboSabores({ producto, onAgregar, onCerrar }: {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Elegir sabores: ${producto.nombre}`} onClick={onCerrar} style={{
-      position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.88)', boxSizing: 'border-box',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px',
-    }}>
-      <div onClick={e => e.stopPropagation()} style={{
-        position: 'relative', boxSizing: 'border-box', width: '100%', maxWidth: '600px', maxHeight: '100%',
-        display: 'flex', flexDirection: 'column', background: '#0D0D0D', border: '1px solid #2a2a2a', borderRadius: '18px', overflow: 'hidden',
-      }}>
-        <div style={{ padding: '16px 56px 12px 16px', borderBottom: '1px solid #1E1E1E' }}>
-          <p style={{ margin: 0, fontSize: '11px', color: '#F0B429', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Arma tu combo</p>
-          <h2 style={{ margin: '4px 0 0', fontSize: '14px', color: '#fff', lineHeight: 1.35 }}>{producto.nombre}</h2>
-          <p style={{ margin: '6px 0 0', fontSize: '18px', fontWeight: 800, color: '#fff' }}>
+    <div role="dialog" aria-modal="true" aria-label={`Elegir sabores: ${producto.nombre}`} onClick={onCerrar} className="nx-modal-fondo">
+      <div onClick={e => e.stopPropagation()} className="nx-modal">
+        <div style={{ padding: '16px 56px 12px 16px', borderBottom: '1px solid #ECEAE5' }}>
+          <p style={{ margin: 0, fontSize: '11px', color: '#C8102E', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Arma tu combo</p>
+          <h2 style={{ margin: '4px 0 0', fontSize: '14.5px', lineHeight: 1.35 }}>{producto.nombre}</h2>
+          <p style={{ margin: '6px 0 0', fontSize: '19px', fontWeight: 800 }}>
             {fmt(producto.precio)}
-            {minimo > 1 && <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0B429' }}> c/u · mínimo {minimo} piezas</span>}
+            {minimo > 1 && <span style={{ fontSize: '12px', fontWeight: 600, color: '#B45309' }}> c/u · mínimo {minimo} piezas</span>}
           </p>
-          <button ref={cerrarRef} type="button" onClick={onCerrar} aria-label="Cerrar" style={{
-            position: 'absolute', top: '10px', right: '10px', width: '40px', height: '40px', borderRadius: '50%',
-            border: '1px solid #333', background: '#151515', color: '#fff', fontSize: '18px', cursor: 'pointer',
-          }}>✕</button>
+          <button ref={cerrarRef} type="button" onClick={onCerrar} aria-label="Cerrar" className="nx-cerrar">✕</button>
         </div>
 
-        <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ padding: '14px 16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {error ? (
-            <p role="alert" style={{ color: '#ff6b6b', margin: 0 }}>{error}</p>
+            <p role="alert" style={{ color: '#B91C1C', margin: 0 }}>{error}</p>
           ) : !data ? (
-            <p role="status" style={{ color: '#888', margin: 0 }}>Cargando sabores…</p>
+            <p role="status" style={{ color: '#6B6B6B', margin: 0 }}>Cargando sabores…</p>
           ) : !data.disponible ? (
-            <p role="alert" style={{ color: '#ff6b6b', margin: 0 }}>Este combo se agotó por ahora.</p>
+            <p role="alert" style={{ color: '#B91C1C', margin: 0 }}>Este combo se agotó por ahora.</p>
           ) : (
             <>
               {lugares.map((c, n) => (
                 <fieldset key={c.lugar} style={{ border: 'none', margin: 0, padding: 0 }}>
-                  <legend style={{ padding: 0, marginBottom: '8px', fontSize: '13px', color: '#ddd', lineHeight: 1.35 }}>
-                    <strong style={{ color: elegidos[c.lugar] ? '#4ade80' : '#F0B429' }}>
+                  <legend style={{ padding: 0, marginBottom: '8px', fontSize: '13px', color: '#4A4A4A', lineHeight: 1.35 }}>
+                    <strong style={{ color: elegidos[c.lugar] ? '#15803D' : '#B45309' }}>
                       {elegidos[c.lugar] ? '✓' : `${n + 1}.`} {c.tipo === 'accesorio' ? 'Elige accesorio' : 'Elige sabor'}
                     </strong>
                     {' · '}{tituloLugar(c.texto)}
@@ -150,22 +141,19 @@ export default function ComboSabores({ producto, onAgregar, onCerrar }: {
                     {c.opciones.map(o => {
                       const activo = elegidos[c.lugar]?.id === o.id
                       return (
-                        <label key={o.id} style={{
-                          display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer',
-                          border: `1px solid ${activo ? '#16a34a' : '#2a2a2a'}`, background: activo ? 'rgba(22,163,74,0.12)' : '#141414',
-                        }}>
+                        <label key={o.id} className="nx-opcion" data-activo={activo}>
                           <input type="radio" name={`lugar-${c.lugar}`} checked={activo}
                             onChange={() => setElegidos(prev => ({ ...prev, [c.lugar]: o }))}
-                            style={{ accentColor: '#16a34a', width: '18px', height: '18px', flexShrink: 0 }} />
-                          <span style={{ width: '40px', height: '40px', flexShrink: 0, background: '#fff', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            style={{ accentColor: '#15803D', width: '18px', height: '18px', flexShrink: 0 }} />
+                          <span style={{ width: '44px', height: '44px', flexShrink: 0, background: '#fff', border: '1px solid #F0EEE9', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {o.foto_url && (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={cldUrl(o.foto_url, { width: 80 })} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                              <img src={cldUrl(o.foto_url, { width: 88 })} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                             )}
                           </span>
                           <span style={{ minWidth: 0 }}>
-                            <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#fff' }}>{saborDe(o.nombre, c.opciones)}</span>
-                            <span style={{ display: 'block', fontSize: '11px', color: '#888', overflowWrap: 'anywhere' }}>
+                            <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#141414' }}>{saborDe(o.nombre, c.opciones)}</span>
+                            <span style={{ display: 'block', fontSize: '11px', color: '#8A8A8A', overflowWrap: 'anywhere' }}>
                               {o.nombre}{o.pocas_piezas ? ' · pocas piezas' : ''}
                             </span>
                           </span>
@@ -176,9 +164,9 @@ export default function ComboSabores({ producto, onAgregar, onCerrar }: {
                 </fieldset>
               ))}
               {incluidos.length > 0 && (
-                <div>
-                  <p style={{ margin: '0 0 6px', fontSize: '13px', color: '#ddd', fontWeight: 700 }}>🎁 Incluye</p>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#aaa' }}>
+                <div style={{ background: '#F6F4EF', borderRadius: '12px', padding: '12px 14px' }}>
+                  <p style={{ margin: '0 0 6px', fontSize: '13px', fontWeight: 700 }}>🎁 Incluye</p>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#4A4A4A' }}>
                     {incluidos.map(c => <li key={c.lugar}>{c.texto}</li>)}
                   </ul>
                 </div>
@@ -187,11 +175,8 @@ export default function ComboSabores({ producto, onAgregar, onCerrar }: {
           )}
         </div>
 
-        <div style={{ padding: '12px 16px', borderTop: '1px solid #1E1E1E' }}>
-          <button type="button" onClick={agregar} disabled={!listo} style={{
-            width: '100%', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '15px', fontWeight: 800,
-            background: listo ? '#dc2626' : '#2a2a2a', color: listo ? '#fff' : '#888', cursor: listo ? 'pointer' : 'default',
-          }}>
+        <div style={{ padding: '12px 16px', borderTop: '1px solid #ECEAE5' }}>
+          <button type="button" onClick={agregar} disabled={!listo} className="nx-btn nx-btn-grande">
             {!data ? 'Cargando…' : listo
               ? `Agregar combo${minimo > 1 ? ` (${minimo} piezas)` : ''} al carrito`
               : faltan ? `Elige ${faltan} sabor${faltan === 1 ? '' : 'es'} más` : 'No disponible'}
