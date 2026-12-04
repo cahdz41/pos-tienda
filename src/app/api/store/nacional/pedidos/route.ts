@@ -3,9 +3,11 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { limpiarEnvio, validarEnvio } from '@/lib/datosEnvio'
 import { cotizacionPublica, leerLineas, validarCarrito } from '@/lib/pedidoNacional'
 import { TsnApiError } from '@/lib/tsnApi'
+import { esEntregaLocal, esModoEntrega } from '@/lib/envioNacional'
 
 /**
- * POST { envio: {...}, items: [{ id, cantidad }], notas? }
+ * POST { envio: {...}, items: [{ id, cantidad }], modo?, notas? }
+ * modo: 'paqueteria' (default) | 'local_domicilio' | 'local_tienda' (Querétaro). Se guarda en shipping.modo_entrega.
  * Guarda el pedido nacional como "pendiente de pago". NO se manda a TSN aquí:
  * el dueño lo envía desde su panel cuando confirma el pago.
  */
@@ -13,7 +15,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null)
 
-    const errores = validarEnvio(body?.envio ?? {})
+    const modo = esModoEntrega(body?.modo) ? body.modo : 'paqueteria'
+    const errores = validarEnvio(body?.envio ?? {}, modo === 'local_tienda')
     if (Object.keys(errores).length) {
       return NextResponse.json({ error: 'Revisa los datos de envío.', campos: errores }, { status: 400 })
     }
@@ -22,7 +25,7 @@ export async function POST(request: Request) {
     const pedidas = leerLineas(body?.items)
     if (!pedidas) return NextResponse.json({ error: 'El carrito no es válido o está vacío.' }, { status: 400 })
 
-    const resultado = await validarCarrito(pedidas, true)
+    const resultado = await validarCarrito(pedidas, true, modo)
     if (!resultado.ok) {
       return NextResponse.json({ error: resultado.error, no_disponibles: resultado.noDisponibles }, { status: 409 })
     }
@@ -40,13 +43,13 @@ export async function POST(request: Request) {
         customer_name: envio.nombre,
         customer_phone: envio.telefono,
         customer_email: envio.email,
-        shipping: envio,
+        shipping: { ...envio, modo_entrega: modo },
         items: lineas,
         subtotal: cotizacion.subtotal,
         shipping_cost: cotizacion.costo_envio,
         total: cotizacion.total,
         weight_kg: cotizacion.peso_kg,
-        shipping_labels: cotizacion.guias,
+        shipping_labels: esEntregaLocal(modo) ? 0 : cotizacion.guias,
         free_shipping: cotizacion.envio_gratis,
         estimated_profit: cotizacion.ganancia_neta,
         notes: notas,

@@ -48,6 +48,12 @@ const FILTROS: { key: 'activos' | Estado | 'todos'; label: string }[] = [
   { key: 'todos', label: 'Todos' },
 ]
 
+const ENTREGAS: Record<string, string> = {
+  paqueteria: '📦 Paquetería (TSN envía al cliente)',
+  local_domicilio: '🏠 Querétaro a domicilio (tú lo recoges en TSN y lo llevas)',
+  local_tienda: '🏪 Querétaro, recoge en tienda (tú lo recoges en TSN)',
+}
+
 const fmt = (n: number) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -139,6 +145,8 @@ export default function TabPedidosNacionales() {
         const estado = ESTADOS[p.status]
         const busy = ocupado === p.id
         const s = p.shipping
+        const entrega = s.modo_entrega || 'paqueteria'
+        const local = entrega !== 'paqueteria'
         return (
           <article key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14, background: 'var(--bg-card, transparent)' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
@@ -150,7 +158,9 @@ export default function TabPedidosNacionales() {
               <div style={{ textAlign: 'right' }}>
                 <strong style={{ color: 'var(--text)' }}>{fmt(p.total)}</strong>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-                  Envío {p.free_shipping ? 'gratis' : fmt(p.shipping_cost)} · {p.weight_kg} kg · {p.shipping_labels} guía{p.shipping_labels === 1 ? '' : 's'}
+                  {local
+                    ? <>Entrega {p.free_shipping ? 'gratis' : fmt(p.shipping_cost)} · {p.weight_kg} kg · sin guía</>
+                    : <>Envío {p.free_shipping ? 'gratis' : fmt(p.shipping_cost)} · {p.weight_kg} kg · {p.shipping_labels} guía{p.shipping_labels === 1 ? '' : 's'}</>}
                 </p>
                 {p.estimated_profit !== null && (
                   <p style={{ margin: '2px 0 0', fontSize: 12, color: Number(p.estimated_profit) > 0 ? '#4CAF50' : '#FF6B6B' }}>
@@ -166,9 +176,10 @@ export default function TabPedidosNacionales() {
               ))}
             </ul>
 
+            <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 700, color: local ? '#F0B429' : 'var(--text)' }}>{ENTREGAS[entrega] ?? entrega}</p>
             <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              <strong style={{ color: 'var(--text)' }}>{p.customer_name}</strong> · {p.customer_phone} · {p.customer_email}<br />
-              {s.calle} {s.numero_exterior}{s.numero_interior && s.numero_interior !== 'N/A' ? ` int. ${s.numero_interior}` : ''}, {s.colonia}, C.P. {s.codigo_postal}, {s.ciudad}, {s.municipio}, {s.estado}
+              <strong style={{ color: 'var(--text)' }}>{p.customer_name}</strong> · {p.customer_phone} · {p.customer_email}
+              {entrega !== 'local_tienda' && <><br />{s.calle} {s.numero_exterior}{s.numero_interior && s.numero_interior !== 'N/A' ? ` int. ${s.numero_interior}` : ''}, {s.colonia}, C.P. {s.codigo_postal}, {s.ciudad}, {s.municipio}, {s.estado}</>}
               {s.referencias ? <><br />Ref.: {s.referencias}</> : null}
               {p.notes ? <><br />Notas: {p.notes}</> : null}
             </p>

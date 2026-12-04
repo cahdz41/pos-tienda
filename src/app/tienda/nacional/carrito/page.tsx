@@ -6,12 +6,24 @@ import { useNationalCart } from '@/contexts/NationalCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
 import { getStoreSupabase } from '@/lib/supabase-store'
 import { cldUrl } from '@/lib/cloudinary'
-import { CAMPOS_ENVIO, ENVIO_VACIO, validarEnvio, type CampoEnvio, type DatosEnvio } from '@/lib/datosEnvio'
-import { ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
+import { camposRequeridos, ENVIO_VACIO, validarEnvio, type CampoEnvio, type DatosEnvio } from '@/lib/datosEnvio'
+import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO, type ModoEntrega } from '@/lib/envioNacional'
 import { openWhatsApp } from '@/lib/whatsapp'
 
 const WA_NUMBER = process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
 const fmt = (n: number) => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+const OPCIONES_ENTREGA: { modo: ModoEntrega; titulo: string; detalle: string }[] = [
+  { modo: 'paqueteria', titulo: '📦 Paquetería a todo México', detalle: `$${ENVIO_COSTO_GUIA} · gratis con ${ENVIO_GRATIS_PIEZAS} participantes · llega en 3 a 8 días hábiles` },
+  { modo: 'local_domicilio', titulo: '🏠 Querétaro: entrega a domicilio', detalle: `$${ENVIO_LOCAL_COSTO} · gratis con ${ENVIO_GRATIS_PIEZAS} participantes · en 2 días` },
+  { modo: 'local_tienda', titulo: '🏪 Querétaro: recoger en tienda', detalle: 'Gratis · listo en 2 días' },
+]
+
+const TITULO_DATOS: Record<ModoEntrega, string> = {
+  paqueteria: '¿A dónde lo enviamos?',
+  local_domicilio: '¿A dónde te lo llevamos?',
+  local_tienda: '¿Quién lo recoge?',
+}
 
 interface Cotizacion {
   subtotal: number
@@ -30,7 +42,13 @@ interface PedidoCreado {
   cotizacion: Cotizacion
 }
 
-function mensajeWhatsApp(p: PedidoCreado, envio: DatosEnvio) {
+function lineaEntrega(modo: ModoEntrega, envio: DatosEnvio) {
+  if (modo === 'local_tienda') return `Entrega: recojo en tienda (Querétaro), a nombre de ${envio.nombre}`
+  if (modo === 'local_domicilio') return `Entrega a domicilio en Querétaro: ${envio.nombre}, ${envio.calle} ${envio.numero_exterior}, ${envio.colonia}`
+  return `Envío a: ${envio.nombre}, ${envio.ciudad}, ${envio.estado} (C.P. ${envio.codigo_postal})`
+}
+
+function mensajeWhatsApp(p: PedidoCreado, envio: DatosEnvio, modo: ModoEntrega) {
   return [
     `Hola, hice el pedido nacional *N-${p.folio}* en chocholand.cloud y quiero pagarlo.`,
     '',
@@ -39,7 +57,7 @@ function mensajeWhatsApp(p: PedidoCreado, envio: DatosEnvio) {
     `Envío: ${p.cotizacion.envio_gratis ? 'GRATIS' : fmt(p.cotizacion.costo_envio)}`,
     `*Total: ${fmt(p.total)}*`,
     '',
-    `Envío a: ${envio.nombre}, ${envio.ciudad}, ${envio.estado} (C.P. ${envio.codigo_postal})`,
+    lineaEntrega(modo, envio),
   ].join('\n')
 }
 
@@ -55,7 +73,23 @@ export default function CarritoNacionalPage() {
   const [notas, setNotas] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
-  const [creado, setCreado] = useState<{ pedido: PedidoCreado; envio: DatosEnvio } | null>(null)
+  const [creado, setCreado] = useState<{ pedido: PedidoCreado; envio: DatosEnvio; modo: ModoEntrega } | null>(null)
+  const [modo, setModo] = useState<ModoEntrega>('paqueteria')
+  const soloContacto = modo === 'local_tienda'
+
+  const elegirModo = (nuevo: ModoEntrega) => {
+    setModo(nuevo)
+    setErrores({})
+    setErrorEnvio(null)
+    if (nuevo === 'local_domicilio') {
+      setEnvio(prev => ({
+        ...prev,
+        ciudad: prev.ciudad || 'Querétaro',
+        municipio: prev.municipio || 'Querétaro',
+        estado: prev.estado || 'Querétaro',
+      }))
+    }
+  }
 
   // Prellenar con los datos de la cuenta, si el cliente inició sesión.
   useEffect(() => {
@@ -82,7 +116,7 @@ export default function CarritoNacionalPage() {
         const response = await fetch('/api/store/nacional/cotizar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: JSON.parse(itemsClave) }),
+          body: JSON.stringify({ items: JSON.parse(itemsClave), modo }),
           signal: controller.signal,
         })
         const data = await response.json().catch(() => ({}))
@@ -101,11 +135,11 @@ export default function CarritoNacionalPage() {
       }
     }, 350)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [itemsClave, cart.hydrated, cart.items.length])
+  }, [itemsClave, cart.hydrated, cart.items.length, modo])
 
   const enviarPedido = async (event: React.FormEvent) => {
     event.preventDefault()
-    const encontrados = validarEnvio(envio)
+    const encontrados = validarEnvio(envio, soloContacto)
     setErrores(encontrados)
     if (Object.keys(encontrados).length) {
       setErrorEnvio('Revisa los datos marcados en rojo.')
@@ -121,7 +155,7 @@ export default function CarritoNacionalPage() {
           'Content-Type': 'application/json',
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify({ envio, notas, items: cart.items.map(i => ({ id: i.id, cantidad: i.cantidad })) }),
+        body: JSON.stringify({ envio, modo, notas, items: cart.items.map(i => ({ id: i.id, cantidad: i.cantidad })) }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -130,7 +164,7 @@ export default function CarritoNacionalPage() {
         setErrorEnvio(data.error || 'No se pudo guardar tu pedido. Intenta de nuevo.')
         return
       }
-      setCreado({ pedido: data.pedido, envio })
+      setCreado({ pedido: data.pedido, envio, modo })
       cart.vaciar()
       window.scrollTo({ top: 0 })
     } catch {
@@ -154,15 +188,19 @@ export default function CarritoNacionalPage() {
           <h1 style={titulo}>¡Pedido N-{pedido.folio} recibido!</h1>
           <p style={{ color: 'rgba(255,255,255,0.8)', lineHeight: 1.6, margin: '0 0 12px' }}>
             Total a pagar: <strong style={{ color: '#fff' }}>{fmt(pedido.total)}</strong>
-            {pedido.cotizacion.envio_gratis ? ' (envío gratis)' : ` (incluye ${fmt(pedido.cotizacion.costo_envio)} de envío)`}.
+            {creado.modo === 'local_tienda' ? ' (recoges en tienda)' : pedido.cotizacion.envio_gratis ? ' (envío gratis)' : ` (incluye ${fmt(pedido.cotizacion.costo_envio)} de envío)`}.
           </p>
           <p style={{ color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, margin: '0 0 20px' }}>
-            Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago. Tu pedido se envía en cuanto
-            confirmemos el pago y te mandamos el número de guía.
+            Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago.{' '}
+            {creado.modo === 'paqueteria'
+              ? 'Tu pedido se envía en cuanto confirmemos el pago y te mandamos el número de guía.'
+              : creado.modo === 'local_tienda'
+                ? 'Te avisamos por WhatsApp cuando esté listo para recoger (unos 2 días después del pago).'
+                : 'Te lo llevamos a domicilio unos 2 días después de confirmar el pago.'}
           </p>
           <button
             type="button"
-            onClick={() => openWhatsApp(WA_NUMBER, mensajeWhatsApp(pedido, creado.envio))}
+            onClick={() => openWhatsApp(WA_NUMBER, mensajeWhatsApp(pedido, creado.envio, creado.modo))}
             style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', width: '100%' }}
           >
             Pagar por WhatsApp
@@ -180,7 +218,7 @@ export default function CarritoNacionalPage() {
       <div style={{ marginBottom: '20px' }}>
         <Link href="/tienda/nacional" style={{ fontSize: '13px', color: '#666', textDecoration: 'none' }}>← Seguir comprando</Link>
       </div>
-      <h1 style={{ ...titulo, fontSize: 'clamp(28px, 4vw, 40px)' }}>Tu pedido con envío a domicilio</h1>
+      <h1 style={{ ...titulo, fontSize: 'clamp(28px, 4vw, 40px)' }}>Tu pedido</h1>
 
       {!cart.hydrated ? (
         <p role="status" style={{ color: '#888' }}>Cargando carrito…</p>
@@ -232,7 +270,7 @@ export default function CarritoNacionalPage() {
                 <>
                   <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><span>Subtotal</span><span>{fmt(cotizacion.subtotal)}</span></p>
                   <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}>
-                    <span>Envío</span>
+                    <span>{modo === 'local_tienda' ? 'Recoger en tienda' : 'Envío'}</span>
                     <span style={{ color: cotizacion.envio_gratis ? '#4ade80' : undefined }}>{cotizacion.envio_gratis ? 'GRATIS' : fmt(cotizacion.costo_envio)}</span>
                   </p>
                   {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis > 0 && (
@@ -255,9 +293,31 @@ export default function CarritoNacionalPage() {
           </section>
 
           <form onSubmit={enviarPedido} noValidate style={tarjeta} aria-labelledby="envio-titulo">
-            <h2 id="envio-titulo" style={{ ...titulo, fontSize: '20px' }}>¿A dónde lo enviamos?</h2>
+            <fieldset style={{ border: 'none', margin: '0 0 18px', padding: 0 }}>
+              <legend style={{ ...titulo, fontSize: '20px', padding: 0 }}>¿Cómo lo quieres recibir?</legend>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {OPCIONES_ENTREGA.map(op => {
+                  const activo = modo === op.modo
+                  return (
+                    <label key={op.modo} style={{
+                      display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer', padding: '12px 14px', borderRadius: '12px',
+                      border: `1px solid ${activo ? '#16a34a' : '#2a2a2a'}`, background: activo ? 'rgba(22,163,74,0.1)' : '#111',
+                    }}>
+                      <input type="radio" name="modo_entrega" value={op.modo} checked={activo} onChange={() => elegirModo(op.modo)}
+                        style={{ marginTop: '3px', accentColor: '#16a34a' }} />
+                      <span>
+                        <span style={{ display: 'block', color: '#fff', fontSize: '14px', fontWeight: 700 }}>{op.titulo}</span>
+                        <span style={{ display: 'block', color: '#aaa', fontSize: '12px', marginTop: '2px' }}>{op.detalle}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+
+            <h2 id="envio-titulo" style={{ ...titulo, fontSize: '20px' }}>{TITULO_DATOS[modo]}</h2>
             <div style={{ display: 'grid', gap: '12px', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-              {CAMPOS_ENVIO.map(campo => {
+              {camposRequeridos(soloContacto).map(campo => {
                 const error = errores[campo.key]
                 return (
                   <label key={campo.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#aaa', gridColumn: campo.key === 'referencias' ? '1 / -1' : undefined }}>
@@ -302,7 +362,7 @@ export default function CarritoNacionalPage() {
               {enviando ? 'Guardando pedido…' : cotizacion ? `Hacer pedido · ${fmt(cotizacion.total)}` : 'Hacer pedido'}
             </button>
             <p style={{ fontSize: '12px', color: '#777', margin: '10px 0 0', lineHeight: 1.5 }}>
-              El pago se acuerda por WhatsApp. Enviamos tu pedido cuando confirmamos el pago.
+              El pago se acuerda por WhatsApp. {modo === 'paqueteria' ? 'Enviamos tu pedido cuando confirmamos el pago.' : 'Preparamos tu pedido cuando confirmamos el pago.'}
             </p>
           </form>
         </div>

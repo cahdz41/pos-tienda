@@ -14,6 +14,21 @@ export const ENVIO_GRATIS_PIEZAS = 3
 /** Ganancia que debe quedar después de pagar las guías: 3 × $150 − $160. */
 export const ENVIO_GRATIS_GANANCIA_RESTANTE_MIN = ENVIO_GRATIS_PIEZAS * 150 - ENVIO_COSTO_REAL_GUIA
 
+/**
+ * Cómo recibe el cliente su pedido:
+ * - 'paqueteria'      guía a cualquier parte de México (TSN envía directo al cliente).
+ * - 'local_domicilio' Querétaro: Chocholand recoge en TSN y lo lleva al domicilio ($80).
+ * - 'local_tienda'    Querétaro: Chocholand recoge en TSN y el cliente lo recoge en tienda (gratis).
+ * En las dos locales no hay guía de paquetería.
+ */
+export type ModoEntrega = 'paqueteria' | 'local_domicilio' | 'local_tienda'
+export const MODOS_ENTREGA: readonly ModoEntrega[] = ['paqueteria', 'local_domicilio', 'local_tienda']
+export const esModoEntrega = (v: unknown): v is ModoEntrega => MODOS_ENTREGA.includes(v as ModoEntrega)
+export const esEntregaLocal = (m: ModoEntrega) => m !== 'paqueteria'
+
+/** Entrega a domicilio en Querétaro. Gratis con 3 piezas participantes. */
+export const ENVIO_LOCAL_COSTO = 80
+
 export interface LineaCotizacion {
   cantidad: number
   precio_publico: number
@@ -23,6 +38,7 @@ export interface LineaCotizacion {
 }
 
 export interface CotizacionEnvio {
+  modo: ModoEntrega
   subtotal: number
   peso_kg: number
   guias: number
@@ -38,7 +54,7 @@ export interface CotizacionEnvio {
 
 const round = (n: number) => Math.round(n * 100) / 100
 
-export function cotizarEnvio(lineas: LineaCotizacion[]): CotizacionEnvio {
+export function cotizarEnvio(lineas: LineaCotizacion[], modo: ModoEntrega = 'paqueteria'): CotizacionEnvio {
   let subtotal = 0
   let peso = 0
   let ganancia = 0
@@ -49,6 +65,23 @@ export function cotizarEnvio(lineas: LineaCotizacion[]): CotizacionEnvio {
     peso += Math.max(0, l.peso_kg) * cantidad
     ganancia += (l.precio_publico - l.precio_distribuidor) * cantidad
     if (l.participa_envio_gratis) participantes += cantidad
+  }
+
+  if (esEntregaLocal(modo)) {
+    const alcanza = participantes >= ENVIO_GRATIS_PIEZAS
+    const costo = subtotal === 0 || modo === 'local_tienda' || alcanza ? 0 : ENVIO_LOCAL_COSTO
+    return {
+      modo,
+      subtotal: round(subtotal),
+      peso_kg: round(peso),
+      guias: 0,
+      piezas_participantes: participantes,
+      faltan_para_gratis: modo === 'local_tienda' ? 0 : Math.max(0, ENVIO_GRATIS_PIEZAS - participantes),
+      envio_gratis: subtotal > 0 && costo === 0,
+      costo_envio: costo,
+      total: round(subtotal + costo),
+      ganancia_neta: round(ganancia),
+    }
   }
 
   const guias = subtotal > 0 ? Math.max(1, Math.ceil(round(peso) / ENVIO_KG_POR_GUIA)) : 0
@@ -72,6 +105,7 @@ export function cotizarEnvio(lineas: LineaCotizacion[]): CotizacionEnvio {
   }
 
   return {
+    modo,
     subtotal: round(subtotal),
     peso_kg: round(peso),
     guias,

@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import NationalBanner from '@/components/tienda/nacional/NationalBanner'
 import type { StoreProduct, Offer, Package } from '@/types'
 import ProductGrid from '@/components/tienda/ProductGrid'
 import { ProductGridSkeleton } from '@/components/tienda/ProductSkeleton'
@@ -10,6 +10,9 @@ import StoreSearch from '@/components/tienda/StoreSearch'
 import { cldUrl } from '@/lib/cloudinary'
 
 const LOGO_URL = 'https://res.cloudinary.com/dflnist9g/image/upload/v1776893327/303479618_567324658514485_3402746677447074430_n_dujqec.jpg'
+// La sección nacional solo se muestra cuando ya está configurada en el servidor.
+const ENVIO_NACIONAL = process.env.NEXT_PUBLIC_ENVIO_NACIONAL === '1'
+
 const LOGO_HERO = cldUrl(LOGO_URL, { width: 440, crop: 'fill' }) // 220px @2x
 
 // Hero aligerado: una sola animación infinita sutil (el pulso del borde del logo).
@@ -37,8 +40,28 @@ const HERO_CSS = `
     from { opacity: 0; }
     to   { opacity: 0.45; }
   }
+  .hero-ctas {
+    margin-top: 40px; display: grid; gap: 12px;
+    grid-template-columns: repeat(var(--hero-cta-cols, 2), minmax(0, 1fr));
+    width: min(600px, calc(100vw - 48px));
+  }
+  .hero-cta {
+    display: flex; flex-direction: column; justify-content: center; gap: 4px; box-sizing: border-box;
+    min-height: 68px; padding: 12px 18px; border-radius: 10px; text-decoration: none; text-align: left;
+    color: #fff; cursor: pointer; font-family: var(--font-barlow-condensed, system-ui);
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  .hero-cta-titulo { font-size: 15px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.15; }
+  .hero-cta-detalle { font-size: 13px; font-weight: 500; letter-spacing: 0.02em; opacity: 0.85; font-family: system-ui, sans-serif; }
+  .hero-cta-local { background: rgba(200,20,20,0.14); border: 1px solid rgba(200,20,20,0.75); }
+  .hero-cta-local:hover, .hero-cta-local:focus-visible { background: rgba(200,20,20,0.3); box-shadow: 0 0 22px rgba(200,20,20,0.4); }
+  .hero-cta-nacional { background: rgba(22,163,74,0.16); border: 1px solid rgba(22,163,74,0.8); }
+  .hero-cta-nacional:hover, .hero-cta-nacional:focus-visible { background: rgba(22,163,74,0.32); box-shadow: 0 0 22px rgba(22,163,74,0.4); }
   @media (max-width: 640px) {
-    .hero-section { min-height: 62vh !important; }
+    .hero-ctas { --hero-cta-cols: 1; margin-top: 24px; gap: 10px; }
+    .hero-cta { min-height: 60px; }
+    .hero-section { min-height: 78vh !important; }
+    .hero-logo { top: 27% !important; }
     .hero-logo-ring { width: 150px !important; height: 150px !important; }
     .hero-text-block { bottom: 40px !important; }
   }
@@ -81,7 +104,7 @@ function Hero({ onShopClick }: { onShopClick: () => void }) {
         }} />
 
         {/* Logo central */}
-        <div style={{
+        <div className="hero-logo" style={{
           position: 'absolute',
           left: '50%', top: '42%',
           zIndex: 6,
@@ -135,36 +158,18 @@ function Hero({ onShopClick }: { onShopClick: () => void }) {
             </span>
           </h1>
 
-          <button
-            onClick={onShopClick}
-            style={{
-              marginTop: '44px',
-              display: 'inline-flex', alignItems: 'center', gap: '10px',
-              padding: '14px 28px',
-              background: 'rgba(200,20,20,0.12)',
-              border: '1px solid rgba(200,20,20,0.7)',
-              borderRadius: '8px', color: '#FFFFFF', fontSize: '13px',
-              fontWeight: 700, fontFamily: 'var(--font-barlow-condensed, system-ui)',
-              letterSpacing: '0.1em', cursor: 'pointer',
-              textTransform: 'uppercase',
-              transition: 'background 0.15s, box-shadow 0.15s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLButtonElement
-              el.style.background = 'rgba(200,20,20,0.28)'
-              el.style.boxShadow = '0 0 22px rgba(200,20,20,0.4)'
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLButtonElement
-              el.style.background = 'rgba(200,20,20,0.12)'
-              el.style.boxShadow = 'none'
-            }}
-          >
-            VER CATÁLOGO
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-          </button>
+          <div className="hero-ctas" style={ENVIO_NACIONAL ? undefined : { ['--hero-cta-cols' as string]: 1, width: 'min(300px, calc(100vw - 48px))' }}>
+            <button type="button" onClick={onShopClick} className="hero-cta hero-cta-local">
+              <span className="hero-cta-titulo">Ver catálogo local →</span>
+              <span className="hero-cta-detalle">📍 Entregas en Querétaro</span>
+            </button>
+            {ENVIO_NACIONAL && (
+              <Link href="/tienda/nacional" className="hero-cta hero-cta-nacional">
+                <span className="hero-cta-titulo">Catálogo para envíos nacionales →</span>
+                <span className="hero-cta-detalle">🚚 Te lo enviamos a todo México</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Texto vertical derecha (aparece una vez) */}
@@ -752,7 +757,6 @@ export default function TiendaPage() {
         document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' })
       }} />
 
-      <NationalBanner />
 
       <section id="catalogo" style={{ padding: '80px max(24px, calc(50vw - 680px)) 100px' }}>
 

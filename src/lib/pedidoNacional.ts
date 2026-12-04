@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { cotizarEnvio, type CotizacionEnvio } from '@/lib/envioNacional'
+import { cotizarEnvio, type CotizacionEnvio, type ModoEntrega } from '@/lib/envioNacional'
 import { catalogoTsn, productoTsn, type TsnProducto } from '@/lib/tsnApi'
 
 export const MAX_LINEAS_NACIONAL = 30
@@ -46,7 +46,7 @@ export type ResultadoValidacion =
  * `enVivo`: consulta cada producto al momento (al guardar el pedido); si no, usa el
  * catálogo en caché (para cotizar mientras el cliente arma su carrito).
  */
-export async function validarCarrito(pedidas: LineaPedida[], enVivo: boolean): Promise<ResultadoValidacion> {
+export async function validarCarrito(pedidas: LineaPedida[], enVivo: boolean, modo: ModoEntrega = 'paqueteria'): Promise<ResultadoValidacion> {
   let productos: Map<string, TsnProducto | null>
   if (enVivo) {
     const encontrados = await Promise.all(pedidas.map(l => productoTsn(l.id)))
@@ -86,13 +86,14 @@ export async function validarCarrito(pedidas: LineaPedida[], enVivo: boolean): P
     precio_distribuidor: l.precio_distribuidor,
     peso_kg: l.peso_kg,
     participa_envio_gratis: l.participa_envio_gratis,
-  })))
+  })), modo)
   return { ok: true, lineas, cotizacion }
 }
 
 /** Cotización que sí puede ver el cliente (sin ganancia). */
 export function cotizacionPublica(c: CotizacionEnvio) {
   return {
+    modo: c.modo,
     subtotal: c.subtotal,
     costo_envio: c.costo_envio,
     envio_gratis: c.envio_gratis,

@@ -19,19 +19,27 @@ export const CAMPOS_ENVIO = [
 export type CampoEnvio = typeof CAMPOS_ENVIO[number]['key']
 export type DatosEnvio = Record<CampoEnvio, string>
 
+/** Para recoger en tienda solo pedimos cómo contactar al cliente. */
+export const CAMPOS_CONTACTO: readonly CampoEnvio[] = ['nombre', 'email', 'telefono']
+
+/** Campos que se piden según cómo recibe el pedido. */
+export function camposRequeridos(soloContacto: boolean) {
+  return soloContacto ? CAMPOS_ENVIO.filter(c => CAMPOS_CONTACTO.includes(c.key)) : CAMPOS_ENVIO
+}
+
 export const ENVIO_VACIO = Object.fromEntries(CAMPOS_ENVIO.map(c => [c.key, ''])) as DatosEnvio
 
 /** Errores por campo; objeto vacío si todo está bien. */
-export function validarEnvio(envio: Partial<Record<string, unknown>>): Partial<Record<CampoEnvio, string>> {
+export function validarEnvio(envio: Partial<Record<string, unknown>>, soloContacto = false): Partial<Record<CampoEnvio, string>> {
   const errores: Partial<Record<CampoEnvio, string>> = {}
-  for (const campo of CAMPOS_ENVIO) {
+  for (const campo of camposRequeridos(soloContacto)) {
     const raw = envio[campo.key]
     const valor = typeof raw === 'string' ? raw.trim() : ''
     if (!valor) errores[campo.key] = 'Obligatorio'
     else if (valor.length > campo.max) errores[campo.key] = `Máximo ${campo.max} caracteres`
   }
   if (!errores.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(envio.email ?? '').trim())) errores.email = 'Correo no válido'
-  if (!errores.codigo_postal && !/^\d{5}$/.test(String(envio.codigo_postal ?? '').trim())) errores.codigo_postal = 'Deben ser 5 dígitos'
+  if (!soloContacto && !errores.codigo_postal && !/^\d{5}$/.test(String(envio.codigo_postal ?? '').trim())) errores.codigo_postal = 'Deben ser 5 dígitos'
   if (!errores.telefono && !/^\d{10}$/.test(String(envio.telefono ?? '').trim())) errores.telefono = 'Deben ser 10 dígitos'
   return errores
 }
@@ -41,4 +49,32 @@ export function limpiarEnvio(envio: Partial<Record<string, unknown>>): DatosEnvi
     const raw = envio[c.key]
     return [c.key, typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '']
   })) as DatosEnvio
+}
+
+/**
+ * Datos de envío que recibe TSN. En paquetería son los del cliente (envío a ciegas).
+ * En entregas de Querétaro Chocholand recoge en TSN: no se genera guía y el teléfono es el
+ * de la tienda, para que TSN avise a Chocholand y no al cliente.
+ */
+export function envioParaTsn(
+  shipping: Partial<Record<string, unknown>>,
+  opciones: { folio: number; telefonoTienda: string },
+): DatosEnvio {
+  const envio = limpiarEnvio(shipping)
+  const modo = shipping.modo_entrega
+  if (modo !== 'local_domicilio' && modo !== 'local_tienda') return envio
+  return {
+    nombre: `CHOCHOLAND - RECOGE EN TSN (N-${opciones.folio})`,
+    email: envio.email,
+    telefono: opciones.telefonoTienda,
+    calle: 'RECOGE CHOCHOLAND EN TSN',
+    numero_exterior: 'S/N',
+    numero_interior: 'N/A',
+    colonia: 'ENTREGA LOCAL',
+    codigo_postal: '76000',
+    ciudad: 'Querétaro',
+    municipio: 'Querétaro',
+    estado: 'Querétaro',
+    referencias: `NO GENERAR GUÍA. Chocholand recoge el pedido en TSN (entrega local en Querétaro, pedido N-${opciones.folio}).`,
+  }
 }

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { catalogoTsn, productoPublico, tsnConfigurado, type ProductoNacional } from '@/lib/tsnApi'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
+import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://chocholand.cloud'
 
 export const metadata: Metadata = {
   title: 'Envíos a todo México — Chocholand',
-  description: 'Suplementos con envío a domicilio a toda la República Mexicana. Envío gratis llevando 3 productos participantes.',
+  description: 'Suplementos con envío a domicilio a toda la República Mexicana y entrega local en Querétaro. Envío gratis llevando 3 productos participantes.',
   alternates: { canonical: `${SITE_URL}/tienda/nacional` },
 }
 
@@ -38,7 +38,7 @@ export default async function NacionalPage() {
         fontFamily: 'var(--font-barlow-condensed, system-ui)', fontSize: '11px', fontWeight: 700,
         letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(200,20,20,0.8)', margin: '0 0 8px',
       }}>
-        Paquetería a domicilio
+        Catálogo para envíos nacionales
       </p>
       <h1 style={{
         fontFamily: 'var(--font-barlow-condensed, system-ui)', fontWeight: 800,
@@ -50,8 +50,9 @@ export default async function NacionalPage() {
         🚚 <strong style={{ color: '#fff' }}>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos con la etiqueta
         «Participa en envío gratis». Si no, el envío cuesta ${ENVIO_COSTO_GUIA}. Llega en 3 a 8 días hábiles.
       </p>
-      <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '13px', margin: '0 0 28px' }}>
-        Estos productos se envían por paquetería y no se pueden recoger en tienda.{' '}
+      <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '14px', lineHeight: 1.5, margin: '0 0 28px' }}>
+        📍 ¿Estás en Querétaro? Recógelo en tienda gratis o te lo llevamos a domicilio por ${ENVIO_LOCAL_COSTO}{' '}
+        (gratis con {ENVIO_GRATIS_PIEZAS} participantes). Listo en 2 días.{' '}
         <Link href="/tienda/envios" style={{ color: '#ff5050', textDecoration: 'none' }}>Política de envíos</Link>
       </p>
 

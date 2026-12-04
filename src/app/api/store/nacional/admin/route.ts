@@ -2,7 +2,8 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { crearPedidoTsn, pedidoTsn, TsnApiError, type TsnDatosEnvio } from '@/lib/tsnApi'
+import { crearPedidoTsn, pedidoTsn, TsnApiError } from '@/lib/tsnApi'
+import { envioParaTsn } from '@/lib/datosEnvio'
 
 // Panel del dueño para pedidos nacionales (solo rol owner).
 // GET            → últimos 200 pedidos
@@ -16,6 +17,8 @@ import { crearPedidoTsn, pedidoTsn, TsnApiError, type TsnDatosEnvio } from '@/li
 const COLUMNAS = 'id, folio, customer_name, customer_phone, customer_email, shipping, items, subtotal, shipping_cost, total, weight_kg, shipping_labels, free_shipping, estimated_profit, status, notes, tsn_reference, tsn_folio, tsn_status, tsn_carrier, tsn_tracking, paid_at, sent_to_tsn_at, created_at'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VENDEDOR = 'Chocholand'
+// Para entregas locales TSN contacta a la tienda (últimos 10 dígitos del WhatsApp).
+const TELEFONO_TIENDA = (process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715').replace(/\D/g, '').slice(-10)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = () => createAdminClient() as any
@@ -76,7 +79,7 @@ export async function PATCH(request: NextRequest) {
           const { pedido: enTsn } = await crearPedidoTsn({
             referencia,
             vendedor: VENDEDOR,
-            envio: pedido.shipping as TsnDatosEnvio,
+            envio: envioParaTsn(pedido.shipping ?? {}, { folio: pedido.folio, telefonoTienda: TELEFONO_TIENDA }),
             lineas: (pedido.items as { tsn_product_id: string; cantidad: number }[])
               .map(l => ({ producto_id: l.tsn_product_id, cantidad: l.cantidad })),
           })

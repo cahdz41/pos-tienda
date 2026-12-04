@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server'
 import { cotizacionPublica, leerLineas, validarCarrito } from '@/lib/pedidoNacional'
 import { TsnApiError } from '@/lib/tsnApi'
+import { esModoEntrega } from '@/lib/envioNacional'
 
-// POST { items: [{ id, cantidad }] } → subtotal, envío y total (con catálogo en caché).
+// POST { items: [{ id, cantidad }], modo? } → subtotal, envío y total (con catálogo en caché).
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null)
     const pedidas = leerLineas(body?.items)
     if (!pedidas) return NextResponse.json({ error: 'El carrito no es válido.' }, { status: 400 })
 
-    const resultado = await validarCarrito(pedidas, false)
+    const modo = esModoEntrega(body?.modo) ? body.modo : 'paqueteria'
+    const resultado = await validarCarrito(pedidas, false, modo)
     if (!resultado.ok) {
       return NextResponse.json({ error: resultado.error, no_disponibles: resultado.noDisponibles }, { status: 409 })
     }

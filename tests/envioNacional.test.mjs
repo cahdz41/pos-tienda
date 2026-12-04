@@ -71,3 +71,27 @@ test('exactamente 5 kg es una sola guía', () => {
   const c = cotizarEnvio([linea({ cantidad: 2, peso_kg: 2.5, participa_envio_gratis: false })])
   assert.equal(c.guias, 1)
 })
+
+test('Querétaro a domicilio: $80 con menos de 3 participantes, sin guías', () => {
+  const c = cotizarEnvio([linea({ cantidad: 2 })], 'local_domicilio')
+  assert.equal(c.modo, 'local_domicilio')
+  assert.equal(c.guias, 0)
+  assert.equal(c.costo_envio, 80)
+  assert.equal(c.faltan_para_gratis, 1)
+  assert.equal(c.total, 749 * 2 + 80)
+  assert.equal(c.ganancia_neta, (749 - 439) * 2)
+})
+
+test('Querétaro a domicilio: gratis con 3 participantes aunque pese mucho', () => {
+  const c = cotizarEnvio([linea({ cantidad: 3, peso_kg: 4 })], 'local_domicilio')
+  assert.equal(c.envio_gratis, true)
+  assert.equal(c.costo_envio, 0)
+})
+
+test('Querétaro recoger en tienda: siempre gratis', () => {
+  const c = cotizarEnvio([linea({ participa_envio_gratis: false })], 'local_tienda')
+  assert.equal(c.costo_envio, 0)
+  assert.equal(c.envio_gratis, true)
+  assert.equal(c.faltan_para_gratis, 0)
+  assert.equal(c.total, 749)
+})
