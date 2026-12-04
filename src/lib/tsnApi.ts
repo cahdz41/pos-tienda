@@ -91,12 +91,12 @@ async function llamar<T>(ruta: string, init: RequestInit & { next?: { revalidate
   return data as T
 }
 
-/** Catálogo completo (todas las páginas), sin agotados ni productos restringidos. */
+/** Catálogo completo (todas las páginas), sin agotados. Incluye CBD y fármacos. */
 export async function catalogoTsn(): Promise<TsnProducto[]> {
   const productos: TsnProducto[] = []
   for (let pagina = 1; pagina <= 20; pagina++) {
     const data = await llamar<{ paginas: number; productos: TsnProducto[] }>(
-      `/catalogo?pagina=${pagina}&por_pagina=500&disponibles=1&sin_restringidos=1`,
+      `/catalogo?pagina=${pagina}&por_pagina=500&disponibles=1`,
       { next: { revalidate: CATALOGO_REVALIDAR_S, tags: ['tsn-catalogo'] } },
     )
     productos.push(...data.productos)

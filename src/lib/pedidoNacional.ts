@@ -61,7 +61,7 @@ export async function validarCarrito(pedidas: LineaPedida[], enVivo: boolean, mo
   const noDisponibles: string[] = []
   for (const pedida of pedidas) {
     const p = productos.get(pedida.id)
-    if (!p || p.disponibilidad === 'agotado' || p.restringido || p.es_combo) {
+    if (!p || p.disponibilidad === 'agotado' || p.es_combo) {
       noDisponibles.push(pedida.id)
       continue
     }
