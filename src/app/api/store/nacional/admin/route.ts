@@ -103,6 +103,8 @@ export async function PATCH(request: NextRequest) {
           tsn_carrier: enTsn.paqueteria,
           tsn_tracking: enTsn.numero_guia,
           ...(enTsn.estado === 'enviado' && pedido.status === 'sent_to_tsn' ? { status: 'shipped' } : {}),
+          // Si TSN lo canceló, aquí también queda cancelado.
+          ...(enTsn.estado === 'cancelado' ? { status: 'cancelled' } : {}),
         })
         return NextResponse.json({ pedido: actual })
       }
