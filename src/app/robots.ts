@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: ['/tienda', '/tienda/productos', '/tienda/nacional'],
-      disallow: ['/tienda/carrito', '/tienda/cuenta', '/tienda/auth', '/tienda/nacional/carrito', '/api/'],
+      disallow: ['/tienda/carrito', '/tienda/cuenta', '/tienda/auth', '/tienda/nacional/carrito', '/tienda/nacional/pedido/', '/api/'],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   }

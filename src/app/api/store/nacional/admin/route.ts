@@ -14,7 +14,8 @@ import { envioParaTsn } from '@/lib/datosEnvio'
 //   'entregado'       marca entregado
 //   'cancelar'        cancela (solo si aún no se mandó a TSN)
 
-const COLUMNAS = 'id, folio, customer_name, customer_phone, customer_email, shipping, items, subtotal, shipping_cost, total, weight_kg, shipping_labels, free_shipping, estimated_profit, status, notes, tsn_reference, tsn_folio, tsn_status, tsn_carrier, tsn_tracking, paid_at, sent_to_tsn_at, created_at'
+// '*': incluye las columnas de Mercado Pago si ya existen (sql/pedidos_nacionales_mercadopago.sql).
+const COLUMNAS = '*'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VENDEDOR = 'Chocholand'
 // Para entregas locales TSN contacta a la tienda (últimos 10 dígitos del WhatsApp).

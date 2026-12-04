@@ -276,7 +276,18 @@ TELEGRAM_ADMIN_CHAT_ID=<tu_telegram_chat_id>
 TSN_API_URL=https://sistemadeinventariomayoristas.vercel.app/api/v1
 TSN_API_KEY=<llave del socio Chocholand en TSN: /admin/socios → Llaves de API>
 NEXT_PUBLIC_ENVIO_NACIONAL=1
+
+# ── Pago en línea de pedidos nacionales (Mercado Pago, Checkout Pro) ─────────
+# Access Token de PRODUCCIÓN (empieza con APP_USR-): mercadopago.com.mx/developers → Tus integraciones
+# → tu aplicación → Credenciales de producción. Sin esta variable solo se ofrece pagar por WhatsApp.
+MP_ACCESS_TOKEN=<access token de producción de Mercado Pago>
 ```
+
+> Mercado Pago: antes de poner la llave, corre `sql/pedidos_nacionales_mercadopago.sql` en Supabase.
+> El aviso de pago llega a `https://chocholand.cloud/api/store/nacional/pago/aviso` (va en cada cobro,
+> no hay que configurarlo en el panel). Un pago aprobado deja el pedido en "Pagado (falta enviar a TSN)"
+> y avisa por Telegram; el dueño lo revisa y lo manda a TSN. Después de agregar la llave: `npm run build`
+> y `pm2 reload pos-v2` (los textos de la tienda dicen "paga en línea" solo si la llave existe al compilar).
 
 > `NEXT_PUBLIC_ENVIO_NACIONAL` se mete al compilar: después de cambiarla hay que correr
 > `npm run build` y `pm2 reload pos-v2` (no basta con reiniciar).

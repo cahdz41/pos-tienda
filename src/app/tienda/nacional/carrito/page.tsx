@@ -9,6 +9,7 @@ import { cldUrl } from '@/lib/cloudinary'
 import { camposRequeridos, ENVIO_VACIO, validarEnvio, type CampoEnvio, type DatosEnvio } from '@/lib/datosEnvio'
 import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO, type ModoEntrega } from '@/lib/envioNacional'
 import { openWhatsApp } from '@/lib/whatsapp'
+import BotonPagoEnLinea from '@/components/tienda/nacional/BotonPagoEnLinea'
 
 const WA_NUMBER = process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
 const fmt = (n: number) => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -37,6 +38,8 @@ interface Cotizacion {
 
 interface PedidoCreado {
   folio: number
+  token: string | null
+  pago_en_linea: boolean
   total: number
   lineas: { nombre: string; cantidad: number; precio: number; sabores?: string[] }[]
   cotizacion: Cotizacion
@@ -196,19 +199,29 @@ export default function CarritoNacionalPage() {
             {creado.modo === 'local_tienda' ? ' (recoges en tienda)' : pedido.cotizacion.envio_gratis ? ' (envío gratis)' : ` (incluye ${fmt(pedido.cotizacion.costo_envio)} de envío)`}.
           </p>
           <p style={{ color: '#4A4A4A', lineHeight: 1.6, margin: '0 0 20px' }}>
-            Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago.{' '}
+            {pedido.pago_en_linea && pedido.token
+              ? 'Elige cómo pagar. '
+              : 'Para confirmarlo, escríbenos por WhatsApp y te pasamos los datos de pago. '}
             {creado.modo === 'paqueteria'
               ? 'Tu pedido se envía en cuanto confirmemos el pago y te mandamos el número de guía.'
               : creado.modo === 'local_tienda'
                 ? 'Te avisamos por WhatsApp cuando esté listo para recoger (unos 2 días después del pago).'
                 : 'Te lo llevamos a domicilio unos 2 días después de confirmar el pago.'}
           </p>
+          {pedido.pago_en_linea && pedido.token && (
+            <div style={{ marginBottom: '14px' }}><BotonPagoEnLinea token={pedido.token} /></div>
+          )}
           <button
             type="button"
             onClick={() => openWhatsApp(WA_NUMBER, mensajeWhatsApp(pedido, creado.envio, creado.modo))}
-            style={{ background: '#16a34a', color: '#FFFFFF', border: 'none', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer', width: '100%' }}
+            style={{
+              width: '100%', borderRadius: '12px', padding: '14px 20px', fontSize: '15px', fontWeight: 800, cursor: 'pointer',
+              ...(pedido.pago_en_linea && pedido.token
+                ? { background: '#FFFFFF', color: '#15803D', border: '1px solid #16a34a' }
+                : { background: '#16a34a', color: '#FFFFFF', border: 'none' }),
+            }}
           >
-            Pagar por WhatsApp
+            {pedido.pago_en_linea && pedido.token ? 'Prefiero pagar por WhatsApp' : 'Pagar por WhatsApp'}
           </button>
           <p style={{ marginTop: '16px', textAlign: 'center' }}>
             <Link href="/tienda/nacional" style={{ color: '#6B6B6B', fontSize: '13px', textDecoration: 'none' }}>Seguir comprando</Link>
@@ -376,10 +389,10 @@ export default function CarritoNacionalPage() {
               {enviando ? 'Guardando pedido…' : cotizacion ? `Hacer pedido · ${fmt(cotizacion.total)}` : 'Hacer pedido'}
             </button>
             <p style={{ fontSize: '12px', color: '#6B6B6B', margin: '10px 0 0', lineHeight: 1.5 }}>
-              El pago se acuerda por WhatsApp. {modo === 'paqueteria' ? 'Enviamos tu pedido cuando confirmamos el pago.' : 'Preparamos tu pedido cuando confirmamos el pago.'}
+              Al hacer tu pedido eliges cómo pagar. {modo === 'paqueteria' ? 'Enviamos tu pedido cuando confirmamos el pago.' : 'Preparamos tu pedido cuando confirmamos el pago.'}
             </p>
             <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: '12px 14px', background: '#F6F4EF', borderRadius: '12px', fontSize: '12.5px', color: '#4A4A4A', lineHeight: 1.6 }}>
-              <li>💬 Revisamos tu pedido contigo por WhatsApp antes de que pagues.</li>
+              <li>💬 Te atendemos por WhatsApp si tienes cualquier duda.</li>
               <li>📦 {modo === 'paqueteria' ? 'Te mandamos tu número de guía para rastrear el paquete.' : 'Tienda física: 15 de Mayo 5B, Centro, Querétaro.'}</li>
               <li>🔒 Tus datos solo se usan para entregarte tu pedido.</li>
             </ul>

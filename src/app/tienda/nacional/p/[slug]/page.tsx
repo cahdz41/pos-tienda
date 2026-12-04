@@ -129,7 +129,7 @@ export default async function FichaNacional({ params }: Props) {
           <ul className="nx-ficha-lista">
             <li><span aria-hidden="true">🚚</span><span><b>Envío a todo México:</b> ${ENVIO_COSTO_GUIA}, o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes. Llega en 3 a 8 días hábiles con número de guía.</span></li>
             <li><span aria-hidden="true">📍</span><span><b>Querétaro:</b> recógelo gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}. Listo en 2 días.</span></li>
-            <li><span aria-hidden="true">💬</span><span><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</span></li>
+            <li><span aria-hidden="true">💬</span><span>{process.env.MP_ACCESS_TOKEN ? <><b>Pago seguro:</b> en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp.</> : <><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</>}</span></li>
           </ul>
           <p style={{ margin: '16px 0 0', fontSize: '13px' }}>
             <Link href="/tienda/envios" style={{ color: '#C8102E', fontWeight: 600 }}>Política de envíos</Link>

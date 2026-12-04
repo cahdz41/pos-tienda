@@ -6,7 +6,9 @@ import { SITE_URL } from '@/lib/site'
 // frecuentes y contacto. Las preguntas también van a Google como datos estructurados (FAQ).
 // Todo lo que dice aquí debe ser cierto: si cambia una regla, cámbiala también aquí.
 
-export const WHATSAPP = process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
+// Solo en el servidor: hay llave de Mercado Pago (pago en línea disponible).
+const PAGO_EN_LINEA = Boolean(process.env.MP_ACCESS_TOKEN?.trim())
+export const WHATSAPP =process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
 export const DIRECCION = { calle: '15 de Mayo 5B', colonia: 'Centro', ciudad: 'Querétaro', estado: 'Qro.', pais: 'MX' }
 const WA_LINK = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, tengo una duda sobre un pedido con envío nacional.')}`
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${DIRECCION.calle}, ${DIRECCION.colonia}, ${DIRECCION.ciudad}, ${DIRECCION.estado}`)
@@ -22,7 +24,9 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: '¿Cómo pago mi pedido?',
-    respuesta: 'Al terminar tu pedido te damos un número de folio. Escríbenos por WhatsApp con ese folio y te pasamos los datos de pago. Preparamos y enviamos tu pedido hasta confirmar tu pago.',
+    respuesta: PAGO_EN_LINEA
+      ? 'Al terminar tu pedido puedes pagarlo en línea con Mercado Pago (tarjeta de crédito o débito, OXXO, transferencia o saldo de Mercado Pago) o escribirnos por WhatsApp con tu número de folio para pagar por transferencia. Preparamos y enviamos tu pedido al confirmar tu pago.'
+      : 'Al terminar tu pedido te damos un número de folio. Escríbenos por WhatsApp con ese folio y te pasamos los datos de pago. Preparamos y enviamos tu pedido hasta confirmar tu pago.',
   },
   {
     pregunta: '¿Puedo rastrear mi paquete?',
@@ -45,7 +49,7 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
 export function SellosConfianza() {
   const sellos = [
     { ico: '🚚', titulo: 'Envío a todo México', texto: 'Con número de guía para rastrear tu paquete' },
-    { ico: '💬', titulo: 'Atención por WhatsApp', texto: 'Confirmamos tu pedido contigo antes de que pagues' },
+    { ico: '💬', titulo: 'Atención por WhatsApp', texto: 'Te ayudamos antes y después de tu compra' },
     { ico: '🏪', titulo: 'Tienda física en Querétaro', texto: `${DIRECCION.calle}, ${DIRECCION.colonia}` },
     { ico: '🎁', titulo: 'Envío gratis', texto: `Llevando ${ENVIO_GRATIS_PIEZAS} productos participantes` },
   ]
@@ -64,7 +68,7 @@ export function SellosConfianza() {
 export function ComoComprar() {
   const pasos = [
     { titulo: 'Arma tu pedido', texto: 'Elige tus productos y cómo quieres recibirlos. El costo de envío se calcula al momento en tu carrito.' },
-    { titulo: 'Confirma y paga', texto: 'Te damos un folio. Escríbenos por WhatsApp, revisamos tu pedido contigo y te pasamos los datos de pago.' },
+    { titulo: 'Paga seguro', texto: PAGO_EN_LINEA ? 'Paga en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp con tu número de folio.' : 'Te damos un folio. Escríbenos por WhatsApp, revisamos tu pedido contigo y te pasamos los datos de pago.' },
     { titulo: 'Recíbelo en casa', texto: 'Enviamos tu pedido y te mandamos tu número de guía. En Querétaro también puedes recogerlo en tienda.' },
   ]
   return (

@@ -29,6 +29,23 @@ interface PedidoNacional {
   tsn_carrier: string | null
   tsn_tracking: string | null
   created_at: string
+  // Mercado Pago (pueden no venir si aún no se corre sql/pedidos_nacionales_mercadopago.sql)
+  mp_payment_id?: string | null
+  mp_status?: string | null
+  mp_status_detail?: string | null
+  mp_payment_method?: string | null
+  mp_amount?: number | null
+}
+
+const ESTADOS_MP: Record<string, { label: string; color: string }> = {
+  approved: { label: 'aprobado', color: '#4CAF50' },
+  pending: { label: 'pendiente (OXXO o transferencia sin pagar aún)', color: '#F0B429' },
+  in_process: { label: 'en revisión por Mercado Pago', color: '#F0B429' },
+  authorized: { label: 'autorizado', color: '#F0B429' },
+  rejected: { label: 'rechazado', color: '#FF6B6B' },
+  cancelled: { label: 'cancelado', color: '#FF6B6B' },
+  refunded: { label: 'DEVUELTO', color: '#FF6B6B' },
+  charged_back: { label: 'CONTRACARGO', color: '#FF6B6B' },
 }
 
 const ESTADOS: Record<Estado, { label: string; color: string }> = {
@@ -199,6 +216,15 @@ export default function TabPedidosNacionales() {
               </p>
             )}
 
+            {p.mp_status && (
+              <p style={{ margin: '0 0 8px', fontSize: 12, fontWeight: 700, color: (ESTADOS_MP[p.mp_status] ?? { color: 'var(--text)' }).color }}>
+                💳 Mercado Pago: {(ESTADOS_MP[p.mp_status] ?? { label: p.mp_status }).label}
+                {p.mp_payment_method ? ` · ${p.mp_payment_method}` : ''}
+                {p.mp_amount != null ? ` · ${fmt(p.mp_amount)}` : ''}
+                {p.mp_payment_id ? <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · operación {p.mp_payment_id}</span> : null}
+              </p>
+            )}
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <button type="button" style={boton('#16a34a')} disabled={busy}
                 onClick={() => openWhatsApp(`52${p.customer_phone}`, `Hola ${p.customer_name}, te escribo de Chocholand por tu pedido N-${p.folio} por ${fmt(p.total)}.`)}>
@@ -211,8 +237,9 @@ export default function TabPedidosNacionales() {
                 </button>
               )}
               {p.status === 'paid' && !p.tsn_folio && (
-                <button type="button" style={boton('#ea580c')} disabled={busy} onClick={() => accion(p, 'reenviar_tsn')}>
-                  {busy ? 'Enviando…' : 'Reintentar envío a TSN'}
+                <button type="button" style={boton('#ea580c')} disabled={busy}
+                  onClick={() => accion(p, 'reenviar_tsn', p.tsn_reference ? undefined : `¿Mandar N-${p.folio} a TSN como pre-pedido? Revisa antes los productos y la dirección.`)}>
+                  {busy ? 'Enviando…' : p.tsn_reference ? 'Reintentar envío a TSN' : 'Revisado: enviar a TSN'}
                 </button>
               )}
               {p.tsn_reference && ['sent_to_tsn', 'shipped'].includes(p.status) && (
@@ -228,7 +255,9 @@ export default function TabPedidosNacionales() {
               )}
               {!p.tsn_folio && !['cancelled', 'delivered'].includes(p.status) && (
                 <button type="button" style={boton('#7f1d1d')} disabled={busy}
-                  onClick={() => accion(p, 'cancelar', `¿Cancelar el pedido N-${p.folio}?`)}>
+                  onClick={() => accion(p, 'cancelar', p.mp_status === 'approved'
+                    ? `N-${p.folio} ya se pagó con Mercado Pago. Si lo cancelas, devuelve el dinero desde tu cuenta de Mercado Pago (operación ${p.mp_payment_id}). ¿Cancelar?`
+                    : `¿Cancelar el pedido N-${p.folio}?`)}>
                   Cancelar
                 </button>
               )}
