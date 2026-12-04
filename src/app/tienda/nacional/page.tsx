@@ -20,7 +20,7 @@ export default async function NacionalPage() {
   let error: string | null = null
   if (tsnConfigurado()) {
     try {
-      productos = (await catalogoTsn()).filter(p => !p.es_combo).map(productoPublico)
+      productos = (await catalogoTsn()).map(productoPublico)
     } catch (e) {
       console.error('Catálogo nacional:', e)
       error = 'No pudimos cargar el catálogo en este momento. Intenta de nuevo en unos minutos.'

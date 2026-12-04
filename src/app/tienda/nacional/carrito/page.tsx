@@ -38,7 +38,7 @@ interface Cotizacion {
 interface PedidoCreado {
   folio: number
   total: number
-  lineas: { nombre: string; cantidad: number; precio: number }[]
+  lineas: { nombre: string; cantidad: number; precio: number; sabores?: string[] }[]
   cotizacion: Cotizacion
 }
 
@@ -52,7 +52,10 @@ function mensajeWhatsApp(p: PedidoCreado, envio: DatosEnvio, modo: ModoEntrega) 
   return [
     `Hola, hice el pedido nacional *N-${p.folio}* en chocholand.cloud y quiero pagarlo.`,
     '',
-    ...p.lineas.map(l => `• ${l.cantidad} x ${l.nombre} — ${fmt(l.precio * l.cantidad)}`),
+    ...p.lineas.flatMap(l => [
+      `• ${l.cantidad} x ${l.nombre} — ${fmt(l.precio * l.cantidad)}`,
+      ...(l.sabores ?? []).map(s => `    ◦ ${s}`),
+    ]),
     '',
     `Envío: ${p.cotizacion.envio_gratis ? 'GRATIS' : fmt(p.cotizacion.costo_envio)}`,
     `*Total: ${fmt(p.total)}*`,
@@ -102,7 +105,9 @@ export default function CarritoNacionalPage() {
     }))
   }, [customer])
 
-  const itemsClave = useMemo(() => JSON.stringify(cart.items.map(i => ({ id: i.id, cantidad: i.cantidad }))), [cart.items])
+  const lineasParaServidor = (items: typeof cart.items) =>
+    items.map(i => ({ id: i.id, cantidad: i.cantidad, ...(i.sabores?.length ? { sabores: i.sabores.map(s => s.id) } : {}) }))
+  const itemsClave = useMemo(() => JSON.stringify(lineasParaServidor(cart.items)), [cart.items])
 
   // Cotización del envío (precios y pesos los decide el servidor).
   useEffect(() => {
@@ -155,7 +160,7 @@ export default function CarritoNacionalPage() {
           'Content-Type': 'application/json',
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify({ envio, modo, notas, items: cart.items.map(i => ({ id: i.id, cantidad: i.cantidad })) }),
+        body: JSON.stringify({ envio, modo, notas, items: lineasParaServidor(cart.items) }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -235,7 +240,7 @@ export default function CarritoNacionalPage() {
               {cart.items.map(item => {
                 const agotado = noDisponibles.includes(item.id)
                 return (
-                  <li key={item.id} style={{ display: 'flex', gap: '12px', alignItems: 'center', opacity: agotado ? 0.6 : 1 }}>
+                  <li key={item.clave} style={{ display: 'flex', gap: '12px', alignItems: 'center', opacity: agotado ? 0.6 : 1 }}>
                     <div style={{ width: '64px', height: '64px', flexShrink: 0, background: '#111', borderRadius: '10px', overflow: 'hidden' }}>
                       {item.foto_url && (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -247,13 +252,22 @@ export default function CarritoNacionalPage() {
                       <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#aaa' }}>
                         {fmt(item.precio)} {item.participa_envio_gratis && <span style={{ color: '#4ade80' }}>· 🚚 participa</span>}
                       </p>
+                      {item.sabores?.length ? (
+                        <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '12px', color: '#bbb' }}>
+                          {item.sabores.map((s, i) => <li key={i}>{s.nombre}</li>)}
+                          {item.incluye?.map((t, i) => <li key={`inc-${i}`} style={{ color: '#888' }}>Incluye: {t}</li>)}
+                        </ul>
+                      ) : null}
+                      {item.cantidad_minima && item.cantidad_minima > 1 ? (
+                        <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#888' }}>Mínimo {item.cantidad_minima} piezas</p>
+                      ) : null}
                       {agotado && <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#ff6b6b' }}>Ya no está disponible: quítalo para continuar.</p>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.id, item.cantidad - 1)}
+                      <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.clave, item.cantidad - 1)}
                         style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>−</button>
                       <span aria-live="polite" style={{ minWidth: '20px', textAlign: 'center', color: '#fff' }}>{item.cantidad}</span>
-                      <button type="button" aria-label={`Agregar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.id, item.cantidad + 1)}
+                      <button type="button" aria-label={`Agregar uno de ${item.nombre}`} onClick={() => cart.cambiarCantidad(item.clave, item.cantidad + 1)}
                         style={{ width: '30px', height: '30px', borderRadius: '8px', border: '1px solid #333', background: '#151515', color: '#fff', cursor: 'pointer' }}>+</button>
                     </div>
                   </li>

@@ -63,7 +63,7 @@ export async function POST(request: Request) {
         folio: data.folio,
         total: Number(data.total),
         creado: data.created_at,
-        lineas: lineas.map(l => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio })),
+        lineas: lineas.map(l => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, sabores: l.sabores?.map(s => s.nombre) ?? [] })),
         cotizacion: cotizacionPublica(cotizacion),
       },
     }, { status: 201 })

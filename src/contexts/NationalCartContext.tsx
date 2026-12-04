@@ -7,14 +7,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 export const MAX_PIEZAS_POR_PRODUCTO = 20
 
+export interface SaborElegido {
+  id: string
+  nombre: string
+}
+
 export interface NationalCartItem {
+  /** Identifica el renglón: el mismo combo con otros sabores va en otro renglón. */
+  clave: string
   id: string
   nombre: string
   precio: number
   foto_url: string | null
   participa_envio_gratis: boolean
   cantidad: number
+  /** Solo combos: un sabor por cada lugar del combo, en orden. */
+  sabores?: SaborElegido[]
+  /** Solo combos: lo que el combo trae sin elegir (regalos, accesorios). */
+  incluye?: string[]
+  cantidad_minima?: number
 }
+
+export type NuevoItem = Omit<NationalCartItem, 'cantidad' | 'clave'>
 
 interface NationalCartContextType {
   items: NationalCartItem[]
@@ -22,14 +36,17 @@ interface NationalCartContextType {
   piezasParticipantes: number
   subtotal: number
   hydrated: boolean
-  agregar: (item: Omit<NationalCartItem, 'cantidad'>) => void
-  cambiarCantidad: (id: string, cantidad: number) => void
-  quitar: (id: string) => void
+  agregar: (item: NuevoItem, cantidad?: number) => void
+  cambiarCantidad: (clave: string, cantidad: number) => void
+  quitar: (clave: string) => void
   vaciar: () => void
 }
 
 const NationalCartContext = createContext<NationalCartContextType | null>(null)
 const CART_KEY = 'store_cart_nacional'
+
+export const claveDe = (item: Pick<NationalCartItem, 'id' | 'sabores'>) =>
+  item.sabores?.length ? `${item.id}|${item.sabores.map(s => s.id).join(',')}` : item.id
 
 export function NationalCartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<NationalCartItem[]>([])
@@ -38,7 +55,8 @@ export function NationalCartProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     try {
       const saved = localStorage.getItem(CART_KEY)
-      if (saved) setItems(JSON.parse(saved))
+      // Carritos guardados antes de los combos no traen "clave".
+      if (saved) setItems((JSON.parse(saved) as NationalCartItem[]).map(i => ({ ...i, clave: i.clave ?? claveDe(i) })))
     } catch { /* ignore */ }
     setHydrated(true)
   }, [])
@@ -47,23 +65,28 @@ export function NationalCartProvider({ children }: { children: React.ReactNode }
     if (hydrated) localStorage.setItem(CART_KEY, JSON.stringify(items))
   }, [items, hydrated])
 
-  const agregar = useCallback((nuevo: Omit<NationalCartItem, 'cantidad'>) => {
+  const agregar = useCallback((nuevo: NuevoItem, cantidad = 1) => {
+    const clave = claveDe(nuevo)
     setItems(prev => {
-      const existente = prev.find(i => i.id === nuevo.id)
+      const existente = prev.find(i => i.clave === clave)
       if (existente) {
-        return prev.map(i => i.id === nuevo.id ? { ...i, cantidad: Math.min(MAX_PIEZAS_POR_PRODUCTO, i.cantidad + 1) } : i)
+        return prev.map(i => i.clave === clave ? { ...i, cantidad: Math.min(MAX_PIEZAS_POR_PRODUCTO, i.cantidad + cantidad) } : i)
       }
-      return [...prev, { ...nuevo, cantidad: 1 }]
+      const inicial = Math.max(cantidad, nuevo.cantidad_minima ?? 1)
+      return [...prev, { ...nuevo, clave, cantidad: Math.min(MAX_PIEZAS_POR_PRODUCTO, inicial) }]
     })
   }, [])
 
-  const cambiarCantidad = useCallback((id: string, cantidad: number) => {
-    setItems(prev => cantidad <= 0
-      ? prev.filter(i => i.id !== id)
-      : prev.map(i => i.id === id ? { ...i, cantidad: Math.min(MAX_PIEZAS_POR_PRODUCTO, cantidad) } : i))
+  const cambiarCantidad = useCallback((clave: string, cantidad: number) => {
+    setItems(prev => prev.flatMap(i => {
+      if (i.clave !== clave) return [i]
+      // Debajo del mínimo (p. ej. combos de 10 piezas) el renglón se quita.
+      if (cantidad <= 0 || cantidad < (i.cantidad_minima ?? 1)) return []
+      return [{ ...i, cantidad: Math.min(MAX_PIEZAS_POR_PRODUCTO, cantidad) }]
+    }))
   }, [])
 
-  const quitar = useCallback((id: string) => setItems(prev => prev.filter(i => i.id !== id)), [])
+  const quitar = useCallback((clave: string) => setItems(prev => prev.filter(i => i.clave !== clave)), [])
   const vaciar = useCallback(() => setItems([]), [])
 
   const value = useMemo(() => ({

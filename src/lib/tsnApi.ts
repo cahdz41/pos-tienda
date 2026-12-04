@@ -43,6 +43,23 @@ export interface TsnDatosEnvio {
   referencias: string
 }
 
+export interface TsnOpcionCombo {
+  id: string
+  nombre: string
+  foto_url: string | null
+  disponibilidad: 'disponible' | 'pocas_piezas' | 'agotado'
+}
+
+export type TsnComponenteCombo =
+  | { lugar: number; tipo: 'sabor' | 'accesorio'; texto: string; cantidad: number; opciones: TsnOpcionCombo[] }
+  | { lugar: number; tipo: 'incluido'; texto: string; cantidad: number; producto: string }
+
+export interface TsnCombo {
+  disponible: boolean
+  cantidad_minima: number
+  componentes: TsnComponenteCombo[]
+}
+
 export interface TsnPedido {
   folio: number
   referencia: string | null
@@ -116,11 +133,28 @@ export async function productoTsn(id: string): Promise<TsnProducto | null> {
   }
 }
 
+/**
+ * Sabores que se pueden elegir en un combo. `fresco`: sin caché (al guardar un pedido);
+ * si no, se reutiliza 5 minutos (mientras el cliente elige).
+ */
+export async function comboTsn(id: string, fresco = false): Promise<{ producto: TsnProducto; combo: TsnCombo } | null> {
+  try {
+    return await llamar<{ producto: TsnProducto; combo: TsnCombo }>(
+      `/catalogo/${encodeURIComponent(id)}/combo`,
+      fresco ? { cache: 'no-store' } : { next: { revalidate: 300, tags: ['tsn-catalogo'] } },
+    )
+  } catch (error) {
+    if (error instanceof TsnApiError && (error.status === 404 || error.status === 400)) return null
+    throw error
+  }
+}
+
 export async function crearPedidoTsn(pedido: {
   referencia: string
   vendedor: string
   envio: TsnDatosEnvio
-  lineas: { producto_id: string; cantidad: number }[]
+  /** En combos, `componentes` lleva un sabor elegido (id) por cada lugar del combo, en orden. */
+  lineas: { producto_id: string; cantidad: number; componentes?: { producto: string; cantidad: number }[] }[]
 }): Promise<{ repetido: boolean; pedido: TsnPedido }> {
   return llamar('/pedidos', {
     method: 'POST',

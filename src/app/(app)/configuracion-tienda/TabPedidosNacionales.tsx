@@ -13,7 +13,7 @@ interface PedidoNacional {
   customer_phone: string
   customer_email: string
   shipping: Record<string, string>
-  items: { tsn_product_id: string; nombre: string; cantidad: number; precio: number; precio_distribuidor: number }[]
+  items: { tsn_product_id: string; nombre: string; cantidad: number; precio: number; precio_distribuidor: number; sabores?: { nombre: string }[]; incluye?: string[] }[]
   subtotal: number
   shipping_cost: number
   total: number
@@ -171,8 +171,16 @@ export default function TabPedidosNacionales() {
             </div>
 
             <ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 12, color: 'var(--text)' }}>
-              {p.items.map(i => (
-                <li key={i.tsn_product_id}>{i.cantidad} × {i.nombre} — {fmt(i.precio)} <span style={{ color: 'var(--text-muted)' }}>(dist. {fmt(i.precio_distribuidor)})</span></li>
+              {p.items.map((i, n) => (
+                <li key={`${i.tsn_product_id}-${n}`}>
+                  {i.cantidad} × {i.nombre} — {fmt(i.precio)} <span style={{ color: 'var(--text-muted)' }}>(dist. {fmt(i.precio_distribuidor)})</span>
+                  {i.sabores?.length ? (
+                    <ul style={{ margin: '2px 0 0', paddingLeft: 16, color: 'var(--text-muted)' }}>
+                      {i.sabores.map((s, k) => <li key={k}>Sabor: {s.nombre}</li>)}
+                      {i.incluye?.map((t, k) => <li key={`inc-${k}`}>Incluye: {t}</li>)}
+                    </ul>
+                  ) : null}
+                </li>
               ))}
             </ul>
 

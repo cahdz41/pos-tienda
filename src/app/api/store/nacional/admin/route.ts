@@ -80,8 +80,13 @@ export async function PATCH(request: NextRequest) {
             referencia,
             vendedor: VENDEDOR,
             envio: envioParaTsn(pedido.shipping ?? {}, { folio: pedido.folio, telefonoTienda: TELEFONO_TIENDA }),
-            lineas: (pedido.items as { tsn_product_id: string; cantidad: number }[])
-              .map(l => ({ producto_id: l.tsn_product_id, cantidad: l.cantidad })),
+            lineas: (pedido.items as { tsn_product_id: string; cantidad: number; sabores?: { id: string }[] }[])
+              .map(l => ({
+                producto_id: l.tsn_product_id,
+                cantidad: l.cantidad,
+                // Combos: un sabor (id) por cada lugar del combo; TSN calcula las piezas.
+                ...(l.sabores?.length ? { componentes: l.sabores.map(s => ({ producto: s.id, cantidad: 1 })) } : {}),
+              })),
           })
           actual = await actualizar({
             status: 'sent_to_tsn',

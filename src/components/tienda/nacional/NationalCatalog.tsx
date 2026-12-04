@@ -6,6 +6,7 @@ import { cldUrl } from '@/lib/cloudinary'
 import { ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
 import type { ProductoNacional } from '@/lib/tsnApi'
 import { useNationalCart } from '@/contexts/NationalCartContext'
+import ComboSabores from '@/components/tienda/nacional/ComboSabores'
 
 const POR_PAGINA = 24
 
@@ -41,6 +42,8 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
   const [pagina, setPagina] = useState(1)
   const [ampliado, setAmpliado] = useState<ProductoNacional | null>(null)
   const cerrarFoto = useCallback(() => setAmpliado(null), [])
+  const [comboAbierto, setComboAbierto] = useState<ProductoNacional | null>(null)
+  const cerrarCombo = useCallback(() => setComboAbierto(null), [])
 
   const categorias = useMemo(
     () => Array.from(new Set(productos.flatMap(p => p.categoria ? [p.categoria] : []))).sort(),
@@ -62,7 +65,8 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
   const actual = Math.min(pagina, paginas)
   const visibles = filtrados.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA)
-  const enCarrito = new Map(cart.items.map(i => [i.id, i.cantidad]))
+  const enCarrito = new Map<string, number>()
+  for (const i of cart.items) enCarrito.set(i.id, (enCarrito.get(i.id) ?? 0) + i.cantidad)
   const faltan = Math.max(0, ENVIO_GRATIS_PIEZAS - cart.piezasParticipantes)
 
   const irAPagina = (n: number) => {
@@ -70,8 +74,18 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const agregar = (p: ProductoNacional) =>
+  // Los combos abren la ventana para elegir sabores antes de ir al carrito.
+  const agregar = (p: ProductoNacional) => {
+    if (p.es_combo) {
+      setAmpliado(null)
+      setComboAbierto(p)
+      return
+    }
     cart.agregar({ id: p.id, nombre: p.nombre, precio: p.precio, foto_url: p.foto_url, participa_envio_gratis: p.participa_envio_gratis })
+  }
+  const textoBoton = (p: ProductoNacional, cantidad: number, largo = false) => p.es_combo
+    ? (cantidad ? `✓ En carrito (${cantidad}) · otro` : 'Elegir sabores')
+    : (cantidad ? `✓ En carrito (${cantidad}) · +1` : largo ? 'Agregar al carrito' : 'Agregar')
 
   const letras = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 
@@ -163,6 +177,14 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
                       🚚 Participa en envío gratis
                     </span>
                   )}
+                  {p.es_combo && (
+                    <span style={{
+                      position: 'absolute', bottom: '8px', right: '8px', background: 'rgba(240,180,41,0.92)', color: '#000',
+                      borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, pointerEvents: 'none',
+                    }}>
+                      🎁 Combo
+                    </span>
+                  )}
                   {p.pocas_piezas && (
                     <span style={{
                       position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(240,180,41,0.15)',
@@ -180,13 +202,13 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
                   <button
                     type="button"
                     onClick={() => agregar(p)}
-                    aria-label={`Agregar ${p.nombre} al carrito`}
+                    aria-label={p.es_combo ? `Elegir sabores de ${p.nombre}` : `Agregar ${p.nombre} al carrito`}
                     style={{
                       background: cantidad ? '#14532d' : '#dc2626', color: '#fff', border: 'none', borderRadius: '10px',
                       padding: '10px 6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer',
                     }}
                   >
-                    {cantidad ? `✓ En carrito (${cantidad}) · +1` : 'Agregar'}
+                    {textoBoton(p, cantidad)}
                   </button>
                 </div>
               </li>
@@ -205,9 +227,14 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
         </nav>
       )}
 
+      {comboAbierto && (
+        <ComboSabores producto={comboAbierto} onAgregar={cart.agregar} onCerrar={cerrarCombo} />
+      )}
+
       {ampliado && (
         <FotoAmpliada
           producto={ampliado}
+          textoBoton={textoBoton(ampliado, enCarrito.get(ampliado.id) ?? 0, true)}
           cantidad={enCarrito.get(ampliado.id) ?? 0}
           onAgregar={() => agregar(ampliado)}
           onCerrar={cerrarFoto}
@@ -243,9 +270,10 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
   )
 }
 
-function FotoAmpliada({ producto, cantidad, onAgregar, onCerrar }: {
+function FotoAmpliada({ producto, cantidad, textoBoton, onAgregar, onCerrar }: {
   producto: ProductoNacional
   cantidad: number
+  textoBoton: string
   onAgregar: () => void
   onCerrar: () => void
 }) {
@@ -319,7 +347,7 @@ function FotoAmpliada({ producto, cantidad, onAgregar, onCerrar }: {
               padding: '12px 18px', fontSize: '14px', fontWeight: 800, cursor: 'pointer',
             }}
           >
-            {cantidad ? `✓ En carrito (${cantidad}) · +1` : 'Agregar al carrito'}
+            {textoBoton}
           </button>
         </div>
       </div>
