@@ -289,6 +289,11 @@ MP_ACCESS_TOKEN=<access token de producción de Mercado Pago>
 > y avisa por Telegram; el dueño lo revisa y lo manda a TSN. Después de agregar la llave: `npm run build`
 > y `pm2 reload pos-v2` (los textos de la tienda dicen "paga en línea" solo si la llave existe al compilar).
 
+> Flujo con TSN (cotización, comprobante, guías): corre `sql/pedidos_nacionales_tsn_flujo.sql` en
+> Supabase (crea el bucket privado `comprobantes-nacionales`). En el panel de TSN (Admin → Socios →
+> Llaves de API → "Aviso de cambios") va `https://chocholand.cloud/api/store/nacional/tsn/aviso`:
+> TSN avisa ahí cada cambio y el POS vuelve a consultar el pedido con `TSN_API_KEY`.
+
 > `NEXT_PUBLIC_ENVIO_NACIONAL` se mete al compilar: después de cambiarla hay que correr
 > `npm run build` y `pm2 reload pos-v2` (no basta con reiniciar).
 > La llave de TSN solo funciona mientras la membresía del socio Chocholand esté vigente.

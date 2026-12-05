@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { openWhatsApp } from '@/lib/whatsapp'
 import { EVENTO_PEDIDOS_VISTOS } from '@/components/Sidebar'
+import { pendienteDelDueno } from '@/lib/flujoTsn'
 
 type Estado = 'pending_payment' | 'paid' | 'sent_to_tsn' | 'shipped' | 'delivered' | 'cancelled'
 
@@ -37,6 +38,47 @@ interface PedidoNacional {
   mp_payment_method?: string | null
   mp_amount?: number | null
   owner_seen_at?: string | null
+  // Flujo con TSN (sql/pedidos_nacionales_tsn_flujo.sql)
+  tsn_folio_odoo?: string | null
+  tsn_cotizado_at?: string | null
+  tsn_cotizacion_path?: string | null
+  tsn_cotizacion_aprobada_at?: string | null
+  comprobante_path?: string | null
+  comprobante_subido_at?: string | null
+  comprobante_enviado_at?: string | null
+  tsn_pago_validado_at?: string | null
+  tsn_guias?: { paqueteria: string; numero: string }[] | null
+  tsn_entregado_at?: string | null
+  tsn_recogio?: string | null
+}
+
+const ESTADOS_TSN: Record<string, { label: string; color: string }> = {
+  nuevo: { label: 'Recibido, falta cotizar', color: '#4A9EFF' },
+  cotizado: { label: 'Cotizado', color: '#F0B429' },
+  pagado: { label: 'Pago validado', color: '#4CAF50' },
+  enviado: { label: 'Enviado', color: '#A78BFA' },
+  entregado: { label: 'Entregado en TSN', color: '#2DD4BF' },
+  cancelado: { label: 'Cancelado por TSN', color: '#FF6B6B' },
+}
+
+const ACEPTA = 'image/jpeg,image/png,image/webp,application/pdf'
+const MAX_BYTES = 4 * 1024 * 1024
+
+/** Fotos grandes del celular: se reducen a JPG de máx. 2000 px antes de subir. PDF tal cual. */
+async function prepararArchivo(archivo: File): Promise<File> {
+  if (!archivo.type.startsWith('image/') || archivo.size <= 1_500_000) return archivo
+  try {
+    const bitmap = await createImageBitmap(archivo)
+    const escala = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * escala)
+    canvas.height = Math.round(bitmap.height * escala)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    return blob && blob.size < archivo.size ? new File([blob], archivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : archivo
+  } catch {
+    return archivo
+  }
 }
 
 const ESTADOS_MP: Record<string, { label: string; color: string }> = {
@@ -85,6 +127,8 @@ export default function TabPedidosNacionales() {
   const [aviso, setAviso] = useState<string | null>(null)
   // Pedidos que no habías visto: se marcan "NUEVO" mientras estés en esta pantalla.
   const [nuevos, setNuevos] = useState<Set<string>>(() => new Set())
+  // Ventana «enviar a TSN» (con comprobante opcional).
+  const [enviando, setEnviando] = useState<{ pedido: PedidoNacional; accion: 'pagado' | 'reenviar_tsn' } | null>(null)
 
   const cargar = useCallback(async () => {
     if (!accessToken) return
@@ -135,6 +179,57 @@ export default function TabPedidosNacionales() {
     }
   }
 
+  const reemplazar = (pedido: PedidoNacional) => setPedidos(prev => prev?.map(p => p.id === pedido.id ? pedido : p) ?? null)
+
+  /** Guarda el comprobante aquí y, si el pedido ya está en TSN, se lo manda. */
+  const subirComprobante = async (pedido: PedidoNacional, original: File): Promise<boolean> => {
+    if (!ACEPTA.split(',').includes(original.type)) { setAviso('Solo fotos JPG, PNG, WEBP o PDF.'); return false }
+    setOcupado(pedido.id)
+    setAviso(null)
+    try {
+      const archivo = await prepararArchivo(original)
+      if (archivo.size > MAX_BYTES) { setAviso('El archivo pesa más de 4 MB.'); return false }
+      const form = new FormData()
+      form.set('id', pedido.id)
+      form.set('archivo', archivo)
+      const response = await fetch('/api/store/nacional/admin/comprobante', {
+        method: 'POST', headers: { Authorization: `Bearer ${accessToken ?? ''}` }, body: form,
+      })
+      const data = await response.json().catch(() => ({}))
+      if (data.pedido) reemplazar(data.pedido)
+      if (!response.ok) { setAviso(`N-${pedido.folio}: ${data.error || 'No se pudo subir el comprobante'}`); return Boolean(data.pedido) }
+      setAviso(data.pedido?.comprobante_enviado_at ? `N-${pedido.folio}: comprobante guardado y enviado a TSN.` : `N-${pedido.folio}: comprobante guardado.`)
+      return true
+    } catch {
+      setAviso('No se pudo conectar. Intenta de nuevo.')
+      return false
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const verArchivo = async (pedido: PedidoNacional, tipo: 'comprobante' | 'cotizacion') => {
+    const ventana = window.open('', '_blank')
+    try {
+      const response = await fetch(`/api/store/nacional/admin/archivo?id=${pedido.id}&tipo=${tipo}`, { headers: { Authorization: `Bearer ${accessToken ?? ''}` }, cache: 'no-store' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.url) throw new Error(data.error || 'No se pudo abrir el archivo')
+      if (ventana) ventana.location.href = data.url
+      else window.location.href = data.url
+    } catch (e) {
+      ventana?.close()
+      setAviso((e as Error).message)
+    }
+  }
+
+  const confirmarEnvio = async (archivo: File | null) => {
+    if (!enviando) return
+    const { pedido, accion: nombre } = enviando
+    setEnviando(null)
+    if (archivo && !(await subirComprobante(pedido, archivo))) return
+    await accion(pedido, nombre)
+  }
+
   const visibles = (pedidos ?? []).filter(p =>
     filtro === 'todos' ? true
       : filtro === 'activos' ? !['delivered', 'cancelled'].includes(p.status)
@@ -167,6 +262,8 @@ export default function TabPedidosNacionales() {
         </button>
       </div>
 
+      {enviando && <VentanaEnviar pedido={enviando.pedido} onCancelar={() => setEnviando(null)} onEnviar={archivo => void confirmarEnvio(archivo)} />}
+
       {aviso && <p role="status" style={{ fontSize: 13, color: '#F0B429', margin: 0 }}>{aviso}</p>}
       {error && <p role="alert" style={{ fontSize: 13, color: '#FF6B6B', margin: 0 }}>{error}</p>}
       {pedidos === null && !error && <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Cargando…</p>}
@@ -175,13 +272,14 @@ export default function TabPedidosNacionales() {
       )}
 
       {visibles.map(p => {
-        const estado = ESTADOS[p.status]
         const busy = ocupado === p.id
         const s = p.shipping
         const entrega = s.modo_entrega || 'paqueteria'
         const local = entrega !== 'paqueteria'
+        const estado = p.status === 'shipped' && local ? { label: 'Recogido en TSN (falta entregar al cliente)', color: '#A78BFA' } : ESTADOS[p.status]
+        const pendiente = pendienteDelDueno(p)
         return (
-          <article key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14, background: 'var(--bg-card, transparent)' }}>
+          <article key={p.id} style={{ border: pendiente ? '2px solid #F0B429' : '1px solid var(--border)', borderRadius: 12, padding: 14, background: 'var(--bg-card, transparent)' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
               <div>
                 {nuevos.has(p.id) && (
@@ -229,10 +327,14 @@ export default function TabPedidosNacionales() {
             </p>
 
             {p.tsn_folio && (
-              <p style={{ margin: '0 0 8px', fontSize: 12, color: '#4A9EFF' }}>
-                TSN folio {p.tsn_folio} · estado: {p.tsn_status ?? '—'}
-                {p.tsn_tracking ? ` · guía ${p.tsn_carrier ?? ''} ${p.tsn_tracking}` : ''}
-              </p>
+              <SeccionTsn
+                p={p}
+                busy={busy}
+                pendiente={pendiente}
+                onAprobar={() => accion(p, 'aprobar_cotizacion', `¿La cotización de TSN (Odoo ${p.tsn_folio_odoo}) coincide con lo que pidió el cliente? Al aprobarla, TSN tiene luz verde.`)}
+                onComprobante={archivo => subirComprobante(p, archivo)}
+                onVer={tipo => verArchivo(p, tipo)}
+              />
             )}
 
             {p.mp_status && (
@@ -251,19 +353,19 @@ export default function TabPedidosNacionales() {
               </button>
               {p.status === 'pending_payment' && (
                 <button type="button" style={boton('#2563eb')} disabled={busy}
-                  onClick={() => accion(p, 'pagado', `¿Confirmas que N-${p.folio} ya está pagado (${fmt(p.total)})? Se mandará a TSN como pre-pedido.`)}>
+                  onClick={() => setEnviando({ pedido: p, accion: 'pagado' })}>
                   {busy ? 'Enviando…' : 'Confirmar pago y enviar a TSN'}
                 </button>
               )}
               {p.status === 'paid' && !p.tsn_folio && (
                 <button type="button" style={boton('#ea580c')} disabled={busy}
-                  onClick={() => accion(p, 'reenviar_tsn', p.tsn_reference ? undefined : `¿Mandar N-${p.folio} a TSN como pre-pedido? Revisa antes los productos y la dirección.`)}>
+                  onClick={() => p.tsn_reference ? accion(p, 'reenviar_tsn') : setEnviando({ pedido: p, accion: 'reenviar_tsn' })}>
                   {busy ? 'Enviando…' : p.tsn_reference ? 'Reintentar envío a TSN' : 'Revisado: enviar a TSN'}
                 </button>
               )}
               {p.tsn_reference && ['sent_to_tsn', 'shipped'].includes(p.status) && (
                 <button type="button" style={boton('#475569')} disabled={busy} onClick={() => accion(p, 'actualizar_tsn')}>
-                  Ver estado y guía en TSN
+                  Actualizar TSN
                 </button>
               )}
               {['sent_to_tsn', 'shipped'].includes(p.status) && (
@@ -284,6 +386,125 @@ export default function TabPedidosNacionales() {
           </article>
         )
       })}
+    </div>
+  )
+}
+
+const caja: React.CSSProperties = { border: '1px solid var(--border)', borderRadius: 10, padding: 10, margin: '0 0 8px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }
+const botonChico = (color: string): React.CSSProperties => ({
+  padding: '5px 10px', fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: 'pointer', background: color, color: '#fff', border: 'none',
+})
+
+/** Elegir archivo con un botón (input escondido). */
+function BotonArchivo({ texto, color, disabled, onArchivo }: { texto: string; color: string; disabled?: boolean; onArchivo: (f: File) => void }) {
+  return (
+    <label style={{ ...botonChico(color), display: 'inline-block', opacity: disabled ? 0.5 : 1 }}>
+      <input type="file" accept={ACEPTA} disabled={disabled} style={{ display: 'none' }}
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onArchivo(f) }} />
+      {texto}
+    </label>
+  )
+}
+
+function SeccionTsn({ p, busy, pendiente, onAprobar, onComprobante, onVer }: {
+  p: PedidoNacional
+  busy: boolean
+  pendiente: ReturnType<typeof pendienteDelDueno>
+  onAprobar: () => void
+  onComprobante: (f: File) => void
+  onVer: (tipo: 'comprobante' | 'cotizacion') => void
+}) {
+  const est = ESTADOS_TSN[p.tsn_status ?? ''] ?? { label: p.tsn_status ?? '—', color: 'var(--text)' }
+  const pagoAbierto = !p.tsn_pago_validado_at && (p.tsn_status === 'nuevo' || p.tsn_status === 'cotizado')
+  const guias = p.tsn_guias?.length ? p.tsn_guias : p.tsn_tracking ? [{ paqueteria: p.tsn_carrier ?? '', numero: p.tsn_tracking }] : []
+  return (
+    <div style={caja}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <strong style={{ color: '#4A9EFF' }}>TSN folio {p.tsn_folio}</strong>
+        <span style={{ fontWeight: 700, color: est.color }}>{est.label}</span>
+      </div>
+
+      {/* Cotización de Odoo */}
+      {p.tsn_folio_odoo ? (
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <span style={{ color: 'var(--text)' }}>Cotización Odoo <strong>{p.tsn_folio_odoo}</strong></span>
+          {p.tsn_cotizacion_path && (
+            <button type="button" style={botonChico('#475569')} onClick={() => onVer('cotizacion')}>Ver cotización</button>
+          )}
+          {p.tsn_cotizacion_aprobada_at
+            ? <span style={{ color: '#4CAF50', fontWeight: 700 }}>✅ Aprobada</span>
+            : p.tsn_status === 'cotizado' && (
+              <button type="button" style={botonChico('#ca8a04')} disabled={busy} onClick={onAprobar}>Aprobar cotización</button>
+            )}
+        </div>
+      ) : p.tsn_status === 'nuevo' ? (
+        <span style={{ color: 'var(--text-muted)' }}>⏳ TSN está revisando existencias para hacer la cotización.</span>
+      ) : null}
+      {pendiente === 'aprobar_cotizacion' && (
+        <span style={{ color: '#F0B429', fontWeight: 700 }}>👉 Revisa que la cotización coincida con lo que pidió el cliente y apruébala.</span>
+      )}
+
+      {/* Comprobante de tu pago a TSN */}
+      {(pagoAbierto || p.comprobante_path) && (
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          {p.comprobante_path ? (
+            <>
+              <span style={{ color: p.comprobante_enviado_at ? '#4CAF50' : '#F0B429', fontWeight: 700 }}>
+                {p.comprobante_enviado_at ? '📎 Comprobante enviado a TSN' : '📎 Comprobante guardado, falta que llegue a TSN'}
+              </span>
+              <button type="button" style={botonChico('#475569')} onClick={() => onVer('comprobante')}>Ver</button>
+              {pagoAbierto && <BotonArchivo texto="Cambiar" color="#64748b" disabled={busy} onArchivo={onComprobante} />}
+            </>
+          ) : (
+            <>
+              <span style={{ color: '#FF6B6B', fontWeight: 800 }}>🔴 Falta comprobante de pago a TSN</span>
+              <BotonArchivo texto="Subir comprobante" color="#dc2626" disabled={busy} onArchivo={onComprobante} />
+            </>
+          )}
+        </div>
+      )}
+
+      {p.tsn_pago_validado_at && <span style={{ color: '#4CAF50', fontWeight: 700 }}>✅ TSN validó tu pago</span>}
+
+      {guias.length > 0 && (
+        <div style={{ color: 'var(--text)' }}>
+          🚚 {guias.map((g, i) => <span key={i}>{i > 0 ? ' · ' : ''}{g.paqueteria} <strong style={{ fontFamily: 'monospace' }}>{g.numero}</strong></span>)}
+        </div>
+      )}
+      {p.tsn_entregado_at && (
+        <span style={{ color: '#2DD4BF', fontWeight: 700 }}>🏬 Entregado en TSN{p.tsn_recogio ? ` a ${p.tsn_recogio}` : ''} · {fecha(p.tsn_entregado_at)}</span>
+      )}
+    </div>
+  )
+}
+
+/** Confirmar pago y mandar a TSN, con el comprobante de tu pago a TSN (opcional: se puede subir después). */
+function VentanaEnviar({ pedido, onCancelar, onEnviar }: { pedido: PedidoNacional; onCancelar: () => void; onEnviar: (archivo: File | null) => void }) {
+  const [archivo, setArchivo] = useState<File | null>(null)
+  const yaPagado = pedido.status !== 'pending_payment'
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-enviar-tsn"
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: 'var(--bg-card, #1a1a1a)', border: '1px solid var(--border)', borderRadius: 14, padding: 18, maxWidth: 440, width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h3 id="titulo-enviar-tsn" style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>
+          {yaPagado ? `Mandar N-${pedido.folio} a TSN` : `Confirmar pago de N-${pedido.folio} y mandarlo a TSN`}
+        </h3>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          {yaPagado ? 'Revisa antes los productos y la dirección.' : <>Confirmas que el cliente ya pagó <strong style={{ color: 'var(--text)' }}>{fmt(pedido.total)}</strong>.</>}{' '}
+          TSN recibe el pedido, revisa existencias y te manda la cotización de Odoo para que la apruebes.
+        </p>
+        <label style={{ fontSize: 13, color: 'var(--text)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <strong>Comprobante de tu pago a TSN (opcional)</strong>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Foto o PDF de tu transferencia a TSN. Si aún no pagas, súbelo después: TSN no valida el pago sin él.</span>
+          <input type="file" accept={ACEPTA} onChange={e => setArchivo(e.target.files?.[0] ?? null)} style={{ fontSize: 12 }} />
+        </label>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <button type="button" onClick={onCancelar} style={{ padding: '8px 14px', fontSize: 13, borderRadius: 8, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)' }}>Cancelar</button>
+          <button type="button" onClick={() => onEnviar(archivo)} style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, borderRadius: 8, cursor: 'pointer', background: '#2563eb', color: '#fff', border: 'none' }}>
+            {archivo ? 'Enviar a TSN con comprobante' : 'Enviar a TSN (comprobante después)'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

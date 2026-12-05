@@ -2,7 +2,8 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { crearPedidoTsn, pedidoTsn, TsnApiError } from '@/lib/tsnApi'
+import { aprobarCotizacionTsn, crearPedidoTsn, TsnApiError } from '@/lib/tsnApi'
+import { sincronizarConTsn } from '@/lib/sincronizarTsn'
 import { envioParaTsn } from '@/lib/datosEnvio'
 
 // Panel del dueño para pedidos nacionales (solo rol owner).
@@ -10,11 +11,14 @@ import { envioParaTsn } from '@/lib/datosEnvio'
 // PATCH { id, accion }
 //   'pagado'          marca pagado y lo manda a TSN como pre-pedido
 //   'reenviar_tsn'    reintenta el envío a TSN (mismo número de referencia: no se duplica)
-//   'actualizar_tsn'  trae estado, paquetería y guía desde TSN
+//   'actualizar_tsn'  trae de TSN cotización, pago, guías y entrega (y le manda el comprobante si le falta)
+//   'aprobar_cotizacion' apruebas la cotización de Odoo que hizo TSN
 //   'entregado'       marca entregado
 //   'cancelar'        cancela (solo si aún no se mandó a TSN)
 // PATCH { accion: 'vistos', ids } → apaga la alerta roja de esos pedidos
 // Alerta del menú: /api/store/nacional/admin/alerta
+// Comprobante: POST /api/store/nacional/admin/comprobante · Archivos: GET /api/store/nacional/admin/archivo
+// Avisos de TSN: POST /api/store/nacional/tsn/aviso
 
 // '*': incluye las columnas de Mercado Pago si ya existen (sql/pedidos_nacionales_mercadopago.sql).
 const COLUMNAS = '*'
@@ -111,6 +115,14 @@ export async function PATCH(request: NextRequest) {
             tsn_folio: enTsn.folio,
             tsn_status: enTsn.estado,
           })
+          // Si ya habías subido el comprobante, se le manda a TSN ahora.
+          if (actual.comprobante_path) {
+            try {
+              actual = (await sincronizarConTsn(actual, { avisar: false })).pedido
+            } catch (syncError) {
+              console.error(`N-${pedido.folio}: no se pudo mandar el comprobante a TSN:`, syncError)
+            }
+          }
           return NextResponse.json({ pedido: actual })
         } catch (tsnError) {
           const mensaje = tsnError instanceof TsnApiError ? tsnError.message : 'No se pudo conectar con TSN'
@@ -120,18 +132,12 @@ export async function PATCH(request: NextRequest) {
       }
       case 'actualizar_tsn': {
         if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido aún no se manda a TSN' }, { status: 409 })
-        const enTsn = await pedidoTsn(pedido.tsn_reference)
-        if (!enTsn) return NextResponse.json({ error: 'TSN no encuentra este pedido' }, { status: 404 })
-        const actual = await actualizar({
-          tsn_folio: enTsn.folio,
-          tsn_status: enTsn.estado,
-          tsn_carrier: enTsn.paqueteria,
-          tsn_tracking: enTsn.numero_guia,
-          ...(enTsn.estado === 'enviado' && pedido.status === 'sent_to_tsn' ? { status: 'shipped' } : {}),
-          // Si TSN lo canceló, aquí también queda cancelado.
-          ...(enTsn.estado === 'cancelado' ? { status: 'cancelled' } : {}),
-        })
-        return NextResponse.json({ pedido: actual })
+        return NextResponse.json({ pedido: (await sincronizarConTsn(pedido, { avisar: false })).pedido })
+      }
+      case 'aprobar_cotizacion': {
+        if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido aún no se manda a TSN' }, { status: 409 })
+        await aprobarCotizacionTsn(pedido.tsn_reference)
+        return NextResponse.json({ pedido: (await sincronizarConTsn(pedido, { avisar: false })).pedido })
       }
       case 'entregado':
         return NextResponse.json({ pedido: await actualizar({ status: 'delivered' }) })

@@ -1,5 +1,7 @@
 import 'server-only'
 
+import type { PedidoTsnFlujo } from './flujoTsn'
+
 // Cliente de la API de socios de TSN (catálogo de envío nacional / dropshipping).
 // La llave (TSN_API_KEY) solo vive en el servidor: el precio de distribuidor nunca
 // debe llegar al navegador.
@@ -60,15 +62,11 @@ export interface TsnCombo {
   componentes: TsnComponenteCombo[]
 }
 
-export interface TsnPedido {
-  folio: number
+export interface TsnPedido extends PedidoTsnFlujo {
   referencia: string | null
-  estado: 'nuevo' | 'cotizado' | 'pagado' | 'enviado' | 'cancelado'
   total_distribuidor: number
   total_publico_sugerido: number
   peso_kg: number | null
-  paqueteria: string | null
-  numero_guia: string | null
   creado: string
 }
 
@@ -168,6 +166,38 @@ export async function pedidoTsn(referencia: string): Promise<TsnPedido | null> {
   try {
     const data = await llamar<{ pedido: TsnPedido }>(`/pedidos/ref:${encodeURIComponent(referencia)}`, { cache: 'no-store' })
     return data.pedido
+  } catch (error) {
+    if (error instanceof TsnApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+const rutaPedido = (referencia: string) => `/pedidos/ref:${encodeURIComponent(referencia)}`
+
+/** Aprueba la cotización de Odoo que hizo TSN: TSN ya puede validar el pago y enviar. */
+export async function aprobarCotizacionTsn(referencia: string): Promise<TsnPedido> {
+  const data = await llamar<{ pedido: TsnPedido }>(`${rutaPedido(referencia)}/aprobar-cotizacion`, { method: 'POST', cache: 'no-store' })
+  return data.pedido
+}
+
+/** Manda a TSN el comprobante de tu pago (JPG, PNG, WEBP o PDF, máx. 4 MB). */
+export async function subirComprobanteTsn(referencia: string, archivo: Blob, nombre: string): Promise<TsnPedido> {
+  const form = new FormData()
+  form.set('archivo', archivo, nombre)
+  const data = await llamar<{ pedido: TsnPedido }>(`${rutaPedido(referencia)}/comprobante`, {
+    method: 'POST',
+    cache: 'no-store',
+    body: form,
+    signal: AbortSignal.timeout(40_000),
+  })
+  return data.pedido
+}
+
+/** Liga temporal (10 min) de TSN para descargar la cotización o el comprobante. */
+export async function archivoTsn(referencia: string, tipo: 'cotizacion' | 'comprobante'): Promise<string | null> {
+  try {
+    const data = await llamar<{ url: string }>(`${rutaPedido(referencia)}/archivo?tipo=${tipo}`, { cache: 'no-store' })
+    return data.url
   } catch (error) {
     if (error instanceof TsnApiError && error.status === 404) return null
     throw error
