@@ -254,14 +254,8 @@ export default function TabPedidosNacionales() {
     try {
       const response = await fetch(`/api/store/nacional/admin/archivo?id=${pedido.id}&tipo=${tipo}`, { headers: autorizacion, cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok || !data.url) {
-        if (tipo === 'cotizacion' && response.status === 404) {
-          // TSN no adjuntó el PDF: se puede aprobar, pero conviene pedírselo.
-          setCotizacionesVistas(prev => new Set(prev).add(pedido.id))
-          throw new Error(`N-${pedido.folio}: TSN no adjuntó el PDF de la cotización. Pídeselo por WhatsApp antes de aprobar.`)
-        }
-        throw new Error(data.error || 'No se pudo abrir el archivo')
-      }
+      // Si no se pudo abrir, «Aprobar» sigue apagado: no se aprueba lo que no se ha visto.
+      if (!response.ok || !data.url) throw new Error(`N-${pedido.folio}: no se pudo abrir ${tipo === 'cotizacion' ? 'la cotización' : 'el comprobante'}. ${data.error || ''}`.trim())
       if (ventana) ventana.location.href = data.url
       else window.location.href = data.url
       if (tipo === 'cotizacion') setCotizacionesVistas(prev => new Set(prev).add(pedido.id))

@@ -194,15 +194,10 @@ export async function subirComprobanteTsn(referencia: string, archivo: Blob, nom
   return data.pedido
 }
 
-/** Liga temporal (10 min) de TSN para descargar la cotización o el comprobante. */
-export async function archivoTsn(referencia: string, tipo: 'cotizacion' | 'comprobante'): Promise<string | null> {
-  try {
-    const data = await llamar<{ url: string }>(`${rutaPedido(referencia)}/archivo?tipo=${tipo}`, { cache: 'no-store' })
-    return data.url
-  } catch (error) {
-    if (error instanceof TsnApiError && error.status === 404) return null
-    throw error
-  }
+/** Liga temporal (10 min) de TSN para descargar la cotización o el comprobante. Si no hay, TsnApiError con el motivo. */
+export async function archivoTsn(referencia: string, tipo: 'cotizacion' | 'comprobante'): Promise<string> {
+  const data = await llamar<{ url: string }>(`${rutaPedido(referencia)}/archivo?tipo=${tipo}`, { cache: 'no-store' })
+  return data.url
 }
 
 /** Lo que sí puede ver el cliente: sin precio de distribuidor ni ganancia. */

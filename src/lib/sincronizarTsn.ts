@@ -72,7 +72,6 @@ export async function copiarCotizacion(pedido: Fila): Promise<string | null> {
   if (!pedido.tsn_reference) return null
   try {
     const url = await archivoTsn(pedido.tsn_reference, 'cotizacion')
-    if (!url) return null
     const ruta = await copiarDesdeUrl(url, pedido.folio)
     if (!ruta) console.error(`N-${pedido.folio}: no se pudo copiar la cotización de TSN`)
     return ruta

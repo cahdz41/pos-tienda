@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { ligaArchivoNacional } from '@/lib/archivosNacionales'
-import { archivoTsn } from '@/lib/tsnApi'
+import { archivoTsn, TsnApiError } from '@/lib/tsnApi'
 import { copiarCotizacion } from '@/lib/sincronizarTsn'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -31,8 +31,14 @@ export async function GET(request: NextRequest) {
       local = await ligaArchivoNacional(ruta)
     }
   }
-  // Si aun así no se pudo copiar, se abre directo la de TSN.
-  const url = local ?? (pedido.tsn_reference ? await archivoTsn(pedido.tsn_reference, tipo).catch(() => null) : null)
-  if (!url) return NextResponse.json({ error: 'Este pedido no tiene ese archivo' }, { status: 404 })
-  return NextResponse.json({ url })
+  if (local) return NextResponse.json({ url: local })
+  if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido no tiene ese archivo' }, { status: 404 })
+  // Si no se pudo copiar, se abre directo la de TSN (y si TSN tampoco puede, se dice por qué).
+  try {
+    return NextResponse.json({ url: await archivoTsn(pedido.tsn_reference, tipo) })
+  } catch (error) {
+    const motivo = error instanceof TsnApiError ? error.message : 'No se pudo conectar con TSN'
+    console.error(`N-${pedido.folio}: no se pudo abrir ${tipo} de TSN:`, motivo)
+    return NextResponse.json({ error: `TSN respondió: ${motivo}` }, { status: 502 })
+  }
 }
