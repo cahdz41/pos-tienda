@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { aprobarCotizacionTsn, crearPedidoTsn, TsnApiError } from '@/lib/tsnApi'
-import { sincronizarConTsn } from '@/lib/sincronizarTsn'
+import { enviarComprobante, sincronizarConTsn } from '@/lib/sincronizarTsn'
 import { envioParaTsn } from '@/lib/datosEnvio'
 
 // Panel del dueño para pedidos nacionales (solo rol owner).
@@ -13,6 +13,8 @@ import { envioParaTsn } from '@/lib/datosEnvio'
 //   'reenviar_tsn'    reintenta el envío a TSN (mismo número de referencia: no se duplica)
 //   'actualizar_tsn'  trae de TSN cotización, pago, guías y entrega (y le manda el comprobante si le falta)
 //   'aprobar_cotizacion' apruebas la cotización de Odoo que hizo TSN
+//   'enviar_comprobante' { nota? } manda a TSN el comprobante que adjuntaste
+// En 'pagado' / 'reenviar_tsn', { enviar_comprobante: true } manda también el comprobante adjunto.
 //   'entregado'       marca entregado
 //   'cancelar'        cancela (solo si aún no se mandó a TSN)
 // PATCH { accion: 'vistos', ids } → apaga la alerta roja de esos pedidos
@@ -115,12 +117,13 @@ export async function PATCH(request: NextRequest) {
             tsn_folio: enTsn.folio,
             tsn_status: enTsn.estado,
           })
-          // Si ya habías subido el comprobante, se le manda a TSN ahora.
-          if (actual.comprobante_path) {
+          // Adjuntaste el comprobante en la ventana de envío: se le manda a TSN junto con el pedido.
+          if (body.enviar_comprobante === true && actual.comprobante_path) {
             try {
-              actual = (await sincronizarConTsn(actual, { avisar: false })).pedido
-            } catch (syncError) {
-              console.error(`N-${pedido.folio}: no se pudo mandar el comprobante a TSN:`, syncError)
+              actual = await enviarComprobante(actual)
+            } catch (comprobanteError) {
+              const mensaje = comprobanteError instanceof TsnApiError ? comprobanteError.message : 'No se pudo conectar con TSN'
+              return NextResponse.json({ pedido: actual, error: `Pedido enviado a TSN, pero el comprobante no llegó: ${mensaje}. Usa «Enviar comprobante a TSN».` }, { status: 502 })
             }
           }
           return NextResponse.json({ pedido: actual })
@@ -133,6 +136,14 @@ export async function PATCH(request: NextRequest) {
       case 'actualizar_tsn': {
         if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido aún no se manda a TSN' }, { status: 409 })
         return NextResponse.json({ pedido: (await sincronizarConTsn(pedido, { avisar: false })).pedido })
+      }
+      case 'enviar_comprobante': {
+        if (pedido.tsn_pago_validado_at) return NextResponse.json({ error: 'TSN ya validó el pago de este pedido' }, { status: 409 })
+        let actual = pedido
+        if (typeof body.nota === 'string') {
+          actual = await actualizar({ comprobante_nota: body.nota.trim().slice(0, 500) || null })
+        }
+        return NextResponse.json({ pedido: await enviarComprobante(actual) })
       }
       case 'aprobar_cotizacion': {
         if (!pedido.tsn_reference) return NextResponse.json({ error: 'Este pedido aún no se manda a TSN' }, { status: 409 })

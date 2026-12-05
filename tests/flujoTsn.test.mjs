@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { cambiosDesdeTsn, pendienteDelDueno } from '../src/lib/flujoTsn.ts'
+import { cambiosDesdeTsn, pasosDelPedido, siguientePaso } from '../src/lib/flujoTsn.ts'
 
 const AHORA = '2026-12-05T12:00:00.000Z'
 const local = (over = {}) => ({ folio: 7, status: 'sent_to_tsn', tsn_status: 'nuevo', tsn_guias: [], shipping: { modo_entrega: 'paqueteria' }, ...over })
@@ -63,13 +63,46 @@ test('TSN cancela: aquí también; pero no se toca lo ya entregado al cliente', 
   assert.equal('status' in cambiosDesdeTsn(local({ status: 'delivered' }), tsn({ estado: 'cancelado' }), AHORA).cambios, false)
 })
 
-test('pendiente del dueño: aprobar cotización, subir o reenviar comprobante', () => {
-  const base = { status: 'sent_to_tsn', tsn_status: 'cotizado', tsn_folio_odoo: 'S1' }
-  assert.equal(pendienteDelDueno(base), 'aprobar_cotizacion')
-  assert.equal(pendienteDelDueno({ ...base, tsn_cotizacion_aprobada_at: AHORA }), 'subir_comprobante')
-  assert.equal(pendienteDelDueno({ ...base, tsn_cotizacion_aprobada_at: AHORA, comprobante_path: 'x' }), 'reenviar_comprobante')
-  assert.equal(pendienteDelDueno({ ...base, tsn_cotizacion_aprobada_at: AHORA, comprobante_path: 'x', comprobante_enviado_at: AHORA }), null)
-  assert.equal(pendienteDelDueno({ status: 'sent_to_tsn', tsn_status: 'nuevo' }), 'subir_comprobante')
-  assert.equal(pendienteDelDueno({ ...base, tsn_status: 'pagado' }), null)
-  assert.equal(pendienteDelDueno({ ...base, status: 'pending_payment' }), null)
+test('siguiente paso: recorre todo el flujo en orden', () => {
+  const p = { status: 'pending_payment', shipping: { modo_entrega: 'paqueteria' } }
+  assert.equal(siguientePaso(p).accion, 'confirmar_pago')
+  Object.assign(p, { status: 'paid' })
+  assert.equal(siguientePaso(p).accion, 'enviar_a_tsn')
+  Object.assign(p, { status: 'sent_to_tsn', tsn_folio: 4, tsn_status: 'nuevo' })
+  assert.equal(siguientePaso(p).quien, 'tsn')
+  Object.assign(p, { tsn_status: 'cotizado', tsn_folio_odoo: 'OV1' })
+  assert.equal(siguientePaso(p).accion, 'aprobar_cotizacion')
+  Object.assign(p, { tsn_cotizacion_aprobada_at: AHORA })
+  assert.equal(siguientePaso(p).accion, 'enviar_comprobante')
+  assert.equal(siguientePaso(p).quien, 'tu')
+  Object.assign(p, { comprobante_enviado_at: AHORA })
+  assert.match(siguientePaso(p).texto, /revisando tu comprobante/)
+  Object.assign(p, { tsn_status: 'pagado', tsn_pago_validado_at: AHORA })
+  assert.equal(siguientePaso(p).quien, 'tsn')
+  Object.assign(p, { status: 'shipped', tsn_status: 'enviado' })
+  assert.equal(siguientePaso(p).accion, 'entregar')
+  Object.assign(p, { status: 'delivered' })
+  assert.equal(siguientePaso(p).quien, 'listo')
+  assert.ok(pasosDelPedido(p).every(x => x.hecho))
+})
+
+test('comprobante antes de la cotización: se puede mandar, pero toca esperar a TSN', () => {
+  const p = { status: 'sent_to_tsn', tsn_folio: 4, tsn_status: 'nuevo' }
+  assert.equal(siguientePaso(p).accion, 'enviar_comprobante')
+  assert.equal(siguientePaso(p).quien, 'tsn')
+  assert.match(siguientePaso({ ...p, comprobante_enviado_at: AHORA }).texto, /cotización/)
+})
+
+test('recoge en TSN: después del pago te toca recogerlo, luego entregarlo', () => {
+  const p = { status: 'sent_to_tsn', tsn_folio: 4, tsn_status: 'pagado', tsn_pago_validado_at: AHORA, shipping: { modo_entrega: 'local_tienda' } }
+  assert.equal(siguientePaso(p).accion, 'recoger')
+  assert.equal(pasosDelPedido(p)[6].titulo, 'Recogido en TSN')
+  assert.equal(siguientePaso({ ...p, status: 'shipped', tsn_status: 'entregado' }).accion, 'entregar')
+})
+
+test('pasos: lo resuelto queda en verde, lo demás no', () => {
+  const pasos = pasosDelPedido({ status: 'sent_to_tsn', tsn_folio: 4, tsn_status: 'cotizado', tsn_folio_odoo: 'OV1' })
+  assert.deepEqual(pasos.map(x => x.hecho), [true, true, true, false, false, false, false, false])
+  assert.equal(siguientePaso({ status: 'cancelled' }).quien, 'cancelado')
+  assert.equal(siguientePaso({ status: 'sent_to_tsn', tsn_folio: 4, tsn_status: 'cancelado' }).quien, 'cancelado')
 })

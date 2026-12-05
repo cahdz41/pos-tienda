@@ -81,20 +81,67 @@ export function cambiosDesdeTsn(local: PedidoLocalFlujo, tsn: PedidoTsnFlujo, ah
   return { cambios, novedades }
 }
 
-/** Lo que le toca hacer al dueño con un pedido que ya está en TSN (null: nada). */
-export function pendienteDelDueno(p: {
+export interface PedidoDueno {
   status: string
+  tsn_folio?: number | null
   tsn_status?: string | null
   tsn_folio_odoo?: string | null
   tsn_cotizacion_aprobada_at?: string | null
-  comprobante_path?: string | null
   comprobante_enviado_at?: string | null
   tsn_pago_validado_at?: string | null
-}): 'aprobar_cotizacion' | 'subir_comprobante' | 'reenviar_comprobante' | null {
-  if (p.status !== 'sent_to_tsn' || p.tsn_pago_validado_at) return null
-  if (p.tsn_status !== 'nuevo' && p.tsn_status !== 'cotizado') return null
-  if (p.tsn_status === 'cotizado' && p.tsn_folio_odoo && !p.tsn_cotizacion_aprobada_at) return 'aprobar_cotizacion'
-  if (!p.comprobante_path) return 'subir_comprobante'
-  if (!p.comprobante_enviado_at) return 'reenviar_comprobante'
-  return null
+  shipping?: { modo_entrega?: string } | null
+}
+
+const esLocal = (p: PedidoDueno) => (p.shipping?.modo_entrega ?? 'paqueteria') !== 'paqueteria'
+
+/** Los pasos del pedido, en orden, y si ya quedaron resueltos (se pintan en verde). */
+export function pasosDelPedido(p: PedidoDueno): { titulo: string; hecho: boolean }[] {
+  const validado = Boolean(p.tsn_pago_validado_at) || ['pagado', 'enviado', 'entregado'].includes(p.tsn_status ?? '')
+  const salio = ['enviado', 'entregado'].includes(p.tsn_status ?? '') || ['shipped', 'delivered'].includes(p.status)
+  return [
+    { titulo: 'Cliente pagó', hecho: p.status !== 'pending_payment' && p.status !== 'cancelled' },
+    { titulo: 'Enviado a TSN', hecho: Boolean(p.tsn_folio) },
+    { titulo: 'TSN cotizó', hecho: Boolean(p.tsn_folio_odoo) || validado },
+    { titulo: 'Aprobaste cotización', hecho: Boolean(p.tsn_cotizacion_aprobada_at) || validado },
+    { titulo: 'Comprobante a TSN', hecho: Boolean(p.comprobante_enviado_at) || validado },
+    { titulo: 'TSN validó pago', hecho: validado },
+    { titulo: esLocal(p) ? 'Recogido en TSN' : 'Enviado con guía', hecho: salio },
+    { titulo: 'Entregado al cliente', hecho: p.status === 'delivered' },
+  ]
+}
+
+export type Accion = 'confirmar_pago' | 'enviar_a_tsn' | 'aprobar_cotizacion' | 'enviar_comprobante' | 'recoger' | 'entregar'
+
+/**
+ * Qué sigue y a quién le toca. quien: 'tu' (el dueño), 'tsn' (esperar a TSN), 'listo' o 'cancelado'.
+ * `accion` indica qué recuadro resaltar.
+ */
+export function siguientePaso(p: PedidoDueno): { texto: string; quien: 'tu' | 'tsn' | 'listo' | 'cancelado'; accion?: Accion } {
+  if (p.status === 'cancelled') return { texto: 'Pedido cancelado.', quien: 'cancelado' }
+  if (p.status === 'delivered') return { texto: 'Entregado al cliente. Nada pendiente.', quien: 'listo' }
+  if (p.status === 'pending_payment') return { texto: 'Cuando el cliente pague, confirma el pago y manda el pedido a TSN.', quien: 'tu', accion: 'confirmar_pago' }
+  if (!p.tsn_folio) return { texto: 'Revisa productos y dirección, y manda el pedido a TSN.', quien: 'tu', accion: 'enviar_a_tsn' }
+  if (p.tsn_status === 'cancelado') return { texto: 'TSN canceló el pedido.', quien: 'cancelado' }
+
+  const validado = Boolean(p.tsn_pago_validado_at) || ['pagado', 'enviado', 'entregado'].includes(p.tsn_status ?? '')
+  if (!validado) {
+    if (p.tsn_status === 'cotizado' && p.tsn_folio_odoo && !p.tsn_cotizacion_aprobada_at) {
+      return { texto: 'Abre la cotización de TSN, revisa que sea lo que pidió el cliente y apruébala.', quien: 'tu', accion: 'aprobar_cotizacion' }
+    }
+    if (!p.comprobante_enviado_at) {
+      return p.tsn_folio_odoo
+        ? { texto: 'Paga a TSN lo de la cotización y envíale tu comprobante.', quien: 'tu', accion: 'enviar_comprobante' }
+        : { texto: 'TSN está revisando existencias para hacer la cotización. Si ya le pagaste, puedes enviarle tu comprobante.', quien: 'tsn', accion: 'enviar_comprobante' }
+    }
+    if (!p.tsn_folio_odoo) return { texto: 'TSN está revisando existencias para hacer la cotización.', quien: 'tsn' }
+    return { texto: 'TSN está revisando tu comprobante para validar el pago.', quien: 'tsn' }
+  }
+  if (p.status !== 'shipped') {
+    return esLocal(p)
+      ? { texto: 'Pago validado: pasa a recoger el pedido a TSN.', quien: 'tu', accion: 'recoger' }
+      : { texto: 'Pago validado: TSN está preparando el envío.', quien: 'tsn' }
+  }
+  return esLocal(p)
+    ? { texto: 'Lleva o entrega el pedido al cliente y márcalo entregado.', quien: 'tu', accion: 'entregar' }
+    : { texto: 'En paquetería. Cuando le llegue al cliente, márcalo entregado.', quien: 'tu', accion: 'entregar' }
 }

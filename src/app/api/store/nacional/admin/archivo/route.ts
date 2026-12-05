@@ -4,6 +4,7 @@ import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { ligaArchivoNacional } from '@/lib/archivosNacionales'
 import { archivoTsn } from '@/lib/tsnApi'
+import { copiarCotizacion } from '@/lib/sincronizarTsn'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -20,8 +21,17 @@ export async function GET(request: NextRequest) {
   const { data: pedido } = await (createAdminClient() as any).from('store_national_orders').select('*').eq('id', id).maybeSingle()
   if (!pedido) return NextResponse.json({ error: 'El pedido no existe' }, { status: 404 })
 
-  const local = await ligaArchivoNacional(tipo === 'comprobante' ? pedido.comprobante_path : pedido.tsn_cotizacion_path)
-  // Si la copia aún no está aquí, se pide a TSN.
+  let local = await ligaArchivoNacional(tipo === 'comprobante' ? pedido.comprobante_path : pedido.tsn_cotizacion_path)
+  // La cotización todavía no está aquí: se copia de TSN ahora (para que quede en los dos sistemas).
+  if (!local && tipo === 'cotizacion' && pedido.tsn_reference) {
+    const ruta = await copiarCotizacion(pedido)
+    if (ruta) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (createAdminClient() as any).from('store_national_orders').update({ tsn_cotizacion_path: ruta }).eq('id', pedido.id)
+      local = await ligaArchivoNacional(ruta)
+    }
+  }
+  // Si aun así no se pudo copiar, se abre directo la de TSN.
   const url = local ?? (pedido.tsn_reference ? await archivoTsn(pedido.tsn_reference, tipo).catch(() => null) : null)
   if (!url) return NextResponse.json({ error: 'Este pedido no tiene ese archivo' }, { status: 404 })
   return NextResponse.json({ url })

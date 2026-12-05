@@ -3,17 +3,15 @@ import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { guardarArchivoNacional } from '@/lib/archivosNacionales'
-import { sincronizarConTsn } from '@/lib/sincronizarTsn'
-import { TsnApiError } from '@/lib/tsnApi'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = () => createAdminClient() as any
 
 /**
- * POST multipart { id, archivo }: comprobante de tu pago a TSN.
- * Se guarda aquí (bucket comprobantes-nacionales) y, si el pedido ya está en TSN, se le manda.
- * Si todavía no está en TSN, se manda solo al presionar «enviar a TSN».
+ * POST multipart { id, archivo, nota? }: guarda aquí el comprobante de tu pago a TSN
+ * (bucket comprobantes-nacionales). NO se lo manda a TSN: eso es PATCH /admin { accion: 'enviar_comprobante' }
+ * o al mandar el pedido. Si ya se había mandado otro, el nuevo queda pendiente de enviar.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireOwner(request)
@@ -32,19 +30,17 @@ export async function POST(request: NextRequest) {
   const guardado = await guardarArchivoNacional(form?.get('archivo'), 'comprobantes', pedido.folio)
   if (!guardado.ok) return NextResponse.json({ error: guardado.error }, { status: 400 })
 
+  const notaCruda = form?.get('nota')
+  const nota = typeof notaCruda === 'string' ? notaCruda.trim().slice(0, 500) || null : null
   const ahora = new Date().toISOString()
   const { data: actual, error: updateError } = await db().from('store_national_orders')
-    .update({ comprobante_path: guardado.ruta, comprobante_subido_at: ahora, comprobante_enviado_at: null, updated_at: ahora })
+    .update({ comprobante_path: guardado.ruta, comprobante_nota: nota, comprobante_subido_at: ahora, comprobante_enviado_at: null, updated_at: ahora })
     .eq('id', pedido.id)
     .select('*')
     .single()
-  if (updateError) return NextResponse.json({ error: 'No se pudo guardar el comprobante. ¿Ya se ejecutó sql/pedidos_nacionales_tsn_flujo.sql?' }, { status: 500 })
-
-  if (!actual.tsn_reference || !actual.tsn_folio) return NextResponse.json({ pedido: actual })
-  try {
-    return NextResponse.json({ pedido: (await sincronizarConTsn(actual, { avisar: false })).pedido })
-  } catch (tsnError) {
-    const mensaje = tsnError instanceof TsnApiError ? tsnError.message : 'No se pudo conectar con TSN'
-    return NextResponse.json({ pedido: actual, error: `Comprobante guardado, pero no llegó a TSN: ${mensaje}. Reintenta con «Actualizar TSN».` }, { status: 502 })
+  if (updateError) {
+    console.error('Error guardando comprobante nacional:', updateError)
+    return NextResponse.json({ error: 'No se pudo guardar el comprobante. ¿Ya se ejecutó sql/pedidos_nacionales_comprobante_nota.sql?' }, { status: 500 })
   }
+  return NextResponse.json({ pedido: actual })
 }

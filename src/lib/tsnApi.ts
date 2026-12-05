@@ -181,9 +181,10 @@ export async function aprobarCotizacionTsn(referencia: string): Promise<TsnPedid
 }
 
 /** Manda a TSN el comprobante de tu pago (JPG, PNG, WEBP o PDF, máx. 4 MB). */
-export async function subirComprobanteTsn(referencia: string, archivo: Blob, nombre: string): Promise<TsnPedido> {
+export async function subirComprobanteTsn(referencia: string, archivo: Blob, nombre: string, nota?: string | null): Promise<TsnPedido> {
   const form = new FormData()
   form.set('archivo', archivo, nombre)
+  if (nota) form.set('nota', nota)
   const data = await llamar<{ pedido: TsnPedido }>(`${rutaPedido(referencia)}/comprobante`, {
     method: 'POST',
     cache: 'no-store',

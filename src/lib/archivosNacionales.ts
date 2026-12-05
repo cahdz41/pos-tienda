@@ -52,12 +52,22 @@ export async function ligaArchivoNacional(ruta: string | null | undefined): Prom
 export async function copiarDesdeUrl(url: string, folio: number): Promise<string | null> {
   try {
     const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
-    if (!response.ok) return null
-    const tipo = (response.headers.get('content-type') ?? '').split(';')[0].trim()
+    if (!response.ok) {
+      console.error('Copia de cotización: TSN respondió', response.status)
+      return null
+    }
+    let tipo = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+    // Si el servidor no dice el tipo, se deduce de la extensión de la liga.
+    if (!TIPOS[tipo]) {
+      const ext = new URL(url).pathname.split('.').pop()?.toLowerCase()
+      tipo = Object.keys(TIPOS).find(t => TIPOS[t] === (ext === 'jpeg' ? 'jpg' : ext)) ?? tipo
+    }
     const blob = new Blob([await response.arrayBuffer()], { type: tipo })
     const guardado = await guardarArchivoNacional(blob, 'cotizaciones', folio)
+    if (!guardado.ok) console.error('Copia de cotización:', tipo, guardado.error)
     return guardado.ok ? guardado.ruta : null
-  } catch {
+  } catch (error) {
+    console.error('Copia de cotización falló:', error)
     return null
   }
 }
