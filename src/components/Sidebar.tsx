@@ -1,8 +1,39 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
+
+/** Evento que lanza Pedidos nacionales al marcar pedidos como vistos (apaga la alerta al momento). */
+export const EVENTO_PEDIDOS_VISTOS = 'pedidos-nacionales-vistos'
+
+/** Pedidos nacionales que el dueño aún no ve (nuevos o recién pagados). Se revisa cada minuto. */
+function usePedidosNacionalesNuevos(activo: boolean, accessToken: string | null, pathname: string) {
+  const [nuevos, setNuevos] = useState(0)
+  useEffect(() => {
+    if (!activo || !accessToken) return
+    let vivo = true
+    const revisar = async () => {
+      try {
+        const r = await fetch('/api/store/nacional/admin/alerta', { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' })
+        const data = await r.json().catch(() => ({}))
+        if (vivo && r.ok) setNuevos(Number(data.nuevos) || 0)
+      } catch { /* sin conexión: se reintenta en el siguiente minuto */ }
+    }
+    void revisar()
+    const timer = setInterval(revisar, 60_000)
+    window.addEventListener('focus', revisar)
+    window.addEventListener(EVENTO_PEDIDOS_VISTOS, revisar)
+    return () => {
+      vivo = false
+      clearInterval(timer)
+      window.removeEventListener('focus', revisar)
+      window.removeEventListener(EVENTO_PEDIDOS_VISTOS, revisar)
+    }
+  }, [activo, accessToken, pathname])
+  return nuevos
+}
 
 const NAV_ITEMS = [
   { href: '/pos',           label: 'POS',          icon: '🛒' },
@@ -24,7 +55,8 @@ const OWNER_ITEMS = [
 
 export default function Sidebar() {
   const pathname = usePathname()
-  const { profile, signOut } = useAuth()
+  const { profile, accessToken, signOut } = useAuth()
+  const nuevosNacionales = usePedidosNacionalesNuevos(profile?.role === 'owner', accessToken, pathname)
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/')
 
@@ -62,22 +94,34 @@ export default function Sidebar() {
 
       {/* Navegación */}
       <nav className="flex-1 px-2 flex flex-col gap-0.5">
-        {items.map(item => (
-          <Link
-            key={item.href}
-            href={item.href}
-            target={'external' in item && item.external ? '_blank' : undefined}
-            rel={'external' in item && item.external ? 'noopener noreferrer' : undefined}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all"
-            style={{
-              color: isActive(item.href) ? '#000' : 'var(--text-muted)',
-              background: isActive(item.href) ? 'var(--accent)' : 'transparent',
-            }}
-          >
-            <span className="text-base">{item.icon}</span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
+        {items.map(item => {
+          // Alerta roja: hay pedidos nacionales nuevos o pagados que el dueño no ha visto.
+          const alerta = item.href === '/configuracion-tienda' && nuevosNacionales > 0
+          return (
+            <Link
+              key={item.href}
+              href={alerta ? '/configuracion-tienda?tab=nacionales' : item.href}
+              target={'external' in item && item.external ? '_blank' : undefined}
+              rel={'external' in item && item.external ? 'noopener noreferrer' : undefined}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all${alerta ? ' animate-pulse' : ''}`}
+              style={alerta ? { color: '#fff', background: '#DC2626' } : {
+                color: isActive(item.href) ? '#000' : 'var(--text-muted)',
+                background: isActive(item.href) ? 'var(--accent)' : 'transparent',
+              }}
+              title={alerta ? `${nuevosNacionales} pedido(s) nacional(es) sin revisar` : undefined}
+              // Si ya estás en Config. Tienda, el cambio de ?tab no recarga la página: avisamos.
+              onClick={alerta ? () => setTimeout(() => window.dispatchEvent(new Event('abrir-pedidos-nacionales')), 50) : undefined}
+            >
+              <span className="text-base">{item.icon}</span>
+              <span className="flex-1">{item.label}</span>
+              {alerta && (
+                <span className="rounded-full px-2 text-xs font-bold" style={{ background: '#fff', color: '#DC2626' }}>
+                  {nuevosNacionales}
+                </span>
+              )}
+            </Link>
+          )
+        })}
       </nav>
 
       {/* Usuario + Cerrar sesión */}

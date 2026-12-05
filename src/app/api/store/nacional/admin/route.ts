@@ -13,6 +13,8 @@ import { envioParaTsn } from '@/lib/datosEnvio'
 //   'actualizar_tsn'  trae estado, paquetería y guía desde TSN
 //   'entregado'       marca entregado
 //   'cancelar'        cancela (solo si aún no se mandó a TSN)
+// PATCH { accion: 'vistos', ids } → apaga la alerta roja de esos pedidos
+// Alerta del menú: /api/store/nacional/admin/alerta
 
 // '*': incluye las columnas de Mercado Pago si ya existen (sql/pedidos_nacionales_mercadopago.sql).
 const COLUMNAS = '*'
@@ -44,6 +46,20 @@ export async function PATCH(request: NextRequest) {
   if (!auth.ok) return auth.response
 
   const body = await request.json().catch(() => null)
+
+  // { accion: 'vistos', ids: [...] }: el dueño ya vio estos pedidos → se apaga la alerta roja.
+  if (body?.accion === 'vistos') {
+    const ids = Array.isArray(body.ids) ? body.ids.filter((id: unknown) => typeof id === 'string' && UUID.test(id)).slice(0, 200) : []
+    if (ids.length) {
+      const { error } = await db().from('store_national_orders')
+        .update({ owner_seen_at: new Date().toISOString() })
+        .in('id', ids)
+        .is('owner_seen_at', null)
+      if (error) return NextResponse.json({ error: 'No se pudo marcar como visto' }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true })
+  }
+
   if (typeof body?.id !== 'string' || !UUID.test(body.id)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 })
 
   const supabase = db()

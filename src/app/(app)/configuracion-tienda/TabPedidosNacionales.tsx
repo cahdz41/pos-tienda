@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { openWhatsApp } from '@/lib/whatsapp'
+import { EVENTO_PEDIDOS_VISTOS } from '@/components/Sidebar'
 
 type Estado = 'pending_payment' | 'paid' | 'sent_to_tsn' | 'shipped' | 'delivered' | 'cancelled'
 
@@ -35,6 +36,7 @@ interface PedidoNacional {
   mp_status_detail?: string | null
   mp_payment_method?: string | null
   mp_amount?: number | null
+  owner_seen_at?: string | null
 }
 
 const ESTADOS_MP: Record<string, { label: string; color: string }> = {
@@ -81,6 +83,8 @@ export default function TabPedidosNacionales() {
   const [filtro, setFiltro] = useState<typeof FILTROS[number]['key']>('activos')
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  // Pedidos que no habías visto: se marcan "NUEVO" mientras estés en esta pantalla.
+  const [nuevos, setNuevos] = useState<Set<string>>(() => new Set())
 
   const cargar = useCallback(async () => {
     if (!accessToken) return
@@ -89,7 +93,19 @@ export default function TabPedidosNacionales() {
       const response = await fetch('/api/store/nacional/admin', { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'No se pudieron cargar los pedidos')
-      setPedidos(data.pedidos)
+      const lista = data.pedidos as PedidoNacional[]
+      setPedidos(lista)
+      // Ya los viste: se apaga la alerta roja del menú (los cancelados no cuentan).
+      const sinVer = lista.filter(p => p.owner_seen_at === null).map(p => p.id)
+      if (sinVer.length) {
+        setNuevos(prev => new Set([...Array.from(prev), ...sinVer]))
+        await fetch('/api/store/nacional/admin', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ accion: 'vistos', ids: sinVer }),
+        }).catch(() => null)
+        window.dispatchEvent(new Event(EVENTO_PEDIDOS_VISTOS))
+      }
     } catch (e) {
       setPedidos([])
       setError((e as Error).message)
@@ -168,6 +184,9 @@ export default function TabPedidosNacionales() {
           <article key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14, background: 'var(--bg-card, transparent)' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
               <div>
+                {nuevos.has(p.id) && (
+                  <span style={{ marginRight: 8, fontSize: 11, fontWeight: 800, color: '#fff', background: '#DC2626', borderRadius: 6, padding: '2px 7px' }}>NUEVO</span>
+                )}
                 <strong style={{ color: 'var(--text)', fontSize: 15 }}>N-{p.folio}</strong>
                 <span style={{ marginLeft: 8, fontSize: 12, color: estado.color, fontWeight: 700 }}>{estado.label}</span>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>{fecha(p.created_at)}</p>

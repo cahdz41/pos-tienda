@@ -103,7 +103,8 @@ export async function procesarPago(idPago: string) {
   const { cambios, aviso } = evaluarPago(pedido as PedidoParaPago, pago, new Date().toISOString())
   if (cambios) {
     let consulta = supabase.from('store_national_orders')
-      .update({ ...cambios, updated_at: new Date().toISOString() })
+      // Con aviso (pagado, pago doble…) se vuelve a prender la alerta roja del POS.
+      .update({ ...cambios, ...(aviso ? { owner_seen_at: null } : {}), updated_at: new Date().toISOString() })
       .eq('id', pedido.id)
     // Si dos avisos llegan juntos, solo uno pasa el pedido a "pagado" (y solo uno avisa).
     if (cambios.status === 'paid') consulta = consulta.eq('status', 'pending_payment')

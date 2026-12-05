@@ -27,6 +27,14 @@ export default function ConfigTiendaPage() {
   const router = useRouter()
 
   const [tab,      setTab]      = useState<Tab>('ofertas')
+
+  // Desde la alerta roja del menú (?tab=nacionales) se abre directo en Pedidos nacionales.
+  useEffect(() => {
+    const abrir = () => { if (new URLSearchParams(window.location.search).get('tab') === 'nacionales') setTab('nacionales') }
+    abrir()
+    window.addEventListener('abrir-pedidos-nacionales', abrir)
+    return () => window.removeEventListener('abrir-pedidos-nacionales', abrir)
+  }, [])
   const [offers,   setOffers]   = useState<Offer[]>([])
   const [packages, setPackages] = useState<Package[]>([])
   const [loading,  setLoading]  = useState(true)
