@@ -281,7 +281,23 @@ NEXT_PUBLIC_ENVIO_NACIONAL=1
 # Access Token de PRODUCCIÓN (empieza con APP_USR-): mercadopago.com.mx/developers → Tus integraciones
 # → tu aplicación → Credenciales de producción. Sin esta variable solo se ofrece pagar por WhatsApp.
 MP_ACCESS_TOKEN=<access token de producción de Mercado Pago>
+
+# ── Medición de ventas (opcionales; solo cargan en /tienda, nunca en el POS) ─
+# Google Analytics 4: ID de medición (empieza con G-). Píxel de Meta: número del píxel.
+NEXT_PUBLIC_GA_ID=<G-XXXXXXXXXX>
+NEXT_PUBLIC_META_PIXEL_ID=<número del píxel de Meta>
 ```
+
+> Medición: `NEXT_PUBLIC_GA_ID` y `NEXT_PUBLIC_META_PIXEL_ID` se meten al compilar (`npm run build` y
+> `pm2 reload pos-v2`). Sin ellas no se carga nada. Eventos que se mandan: ver producto, agregar al
+> carrito, iniciar pedido y compra pagada (una vez por pedido). Nunca se mandan nombre, teléfono,
+> correo ni dirección del cliente.
+
+> Google Shopping gratis: la lista de productos está en `https://chocholand.cloud/feeds/google-shopping.xml`
+> (se actualiza sola con el catálogo de TSN). En Google Merchant Center → Productos → Fuentes de datos →
+> "Agregar productos desde un archivo" → "Ingresar un vínculo", con ese vínculo y descarga diaria.
+> Nunca incluye CBD, Delta 8, fármacos ni productos sin foto. Las páginas por categoría viven en
+> `/tienda/nacional/c/<categoria>` y ya están en el sitemap.
 
 > Mercado Pago: antes de poner la llave, corre `sql/pedidos_nacionales_mercadopago.sql` en Supabase.
 > El aviso de pago llega a `https://chocholand.cloud/api/store/nacional/pago/aviso` (va en cada cobro,

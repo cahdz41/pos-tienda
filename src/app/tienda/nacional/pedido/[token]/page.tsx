@@ -7,6 +7,7 @@ import { estadoParaCliente } from '@/lib/pagoMercadoPago'
 import { fmt } from '@/components/tienda/nacional/formato'
 import { WHATSAPP } from '@/components/tienda/nacional/InfoNacional'
 import BotonPagoEnLinea from '@/components/tienda/nacional/BotonPagoEnLinea'
+import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 
 // Página a la que regresa el cliente después de pagar en Mercado Pago (y donde puede volver
 // a ver cómo va su pedido). Es privada: solo se entra con la llave del pedido.
@@ -57,6 +58,14 @@ export default async function PedidoNacionalPage({ params, searchParams }: Props
 
   return (
     <main className="nx-wrap" style={{ maxWidth: '680px', paddingTop: '40px' }}>
+      {estado === 'pagado' && (
+        <MedirEvento
+          tipo="purchase"
+          folio={`N-${pedido.folio}`}
+          valor={Number(pedido.total)}
+          articulos={lineas.map((l, i) => ({ id: (l as { tsn_product_id?: string }).tsn_product_id ?? `linea-${i}`, nombre: l.nombre, precio: Number(l.precio), cantidad: Number(l.cantidad) }))}
+        />
+      )}
       <section className="nx-tarjeta" style={{ background: t.fondo, borderColor: 'transparent' }} role="status">
         <p style={{ margin: 0, fontSize: '34px' }} aria-hidden="true">{t.ico}</p>
         <h1 className="nx-h-tarjeta" style={{ fontSize: '28px', margin: '6px 0 4px', color: t.color }}>{t.titulo}</h1>

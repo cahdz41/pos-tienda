@@ -5,6 +5,8 @@ import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/
 import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
+import CategoriasNav from '@/components/tienda/nacional/CategoriasNav'
+import { categoriasDe } from '@/lib/categoriasNacional'
 import {
   ComoComprar, Contacto, JsonLd, PreguntasFrecuentes, SellosConfianza, jsonLdPreguntas, jsonLdTienda,
 } from '@/components/tienda/nacional/InfoNacional'
@@ -83,6 +85,7 @@ export default async function NacionalPage() {
             {cuantos} directo a tu domicilio. <strong>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos con la
             etiqueta «Participa en envío gratis»; si no, el envío cuesta ${ENVIO_COSTO_GUIA}. Llega en 3 a 8 días hábiles.
           </p>
+          <CategoriasNav categorias={categoriasDe(productos)} />
           <SellosConfianza />
           <p className="nx-aviso">
             📍 <strong>¿Estás en Querétaro?</strong> Recógelo gratis en tienda o te lo llevamos a domicilio por ${ENVIO_LOCAL_COSTO}{' '}

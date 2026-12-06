@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { medir } from '@/lib/medicion'
 import { useEffect, useMemo, useState } from 'react'
 import { useNationalCart } from '@/contexts/NationalCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
@@ -172,6 +173,7 @@ export default function CarritoNacionalPage() {
         setErrorEnvio(data.error || 'No se pudo guardar tu pedido. Intenta de nuevo.')
         return
       }
+      medir('begin_checkout', cart.items.map(i => ({ id: i.id, nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })), { valor: Number(data.pedido?.total) || undefined })
       setCreado({ pedido: data.pedido, envio, modo })
       cart.vaciar()
       window.scrollTo({ top: 0 })

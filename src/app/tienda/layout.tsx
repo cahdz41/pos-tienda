@@ -6,6 +6,7 @@ import StoreNav from '@/components/tienda/StoreNav'
 import CartDrawer from '@/components/tienda/CartDrawer'
 import ChatWidget from '@/components/tienda/ChatWidget'
 import Footer from '@/components/tienda/Footer'
+import Medicion from '@/components/tienda/Medicion'
 import { SITE_URL } from '@/lib/site'
 
 const OG_IMAGE = `${SITE_URL}/og-tienda.png`
@@ -68,6 +69,7 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
           {children}
           <Footer />
           <ChatWidget />
+          <Medicion />
         </StoreCartProvider>
       </StoreAuthProvider>
     </div>

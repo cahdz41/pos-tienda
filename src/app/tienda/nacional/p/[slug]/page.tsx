@@ -9,6 +9,7 @@ import { SITE_URL } from '@/lib/site'
 import { idDeSlug, urlProductoNacional } from '@/lib/productoNacionalUrl'
 import { fmt } from '@/components/tienda/nacional/formato'
 import AgregarFicha from '@/components/tienda/nacional/AgregarFicha'
+import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 import { Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/InfoNacional'
 
 // Ficha de un producto del catálogo nacional. Sale del mismo catálogo en caché (15 min),
@@ -96,6 +97,7 @@ export default async function FichaNacional({ params }: Props) {
     <main className="nx-wrap" style={{ paddingTop: '28px' }}>
       <JsonLd data={jsonProducto} />
       <JsonLd data={migas} />
+      <MedirEvento tipo="view_item" articulos={[{ id: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, categoria: p.categoria, marca: p.marca }]} />
 
       <nav aria-label="Ruta" className="nx-migas">
         <Link href="/tienda">Tienda</Link><span aria-hidden="true">/</span>

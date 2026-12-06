@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { SITE_URL } from '@/lib/site'
 import { catalogoTsn, tsnConfigurado } from '@/lib/tsnApi'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
+import { categoriasDe, urlCategoriaNacional } from '@/lib/categoriasNacional'
 
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -62,12 +63,18 @@ async function productosNacionales(): Promise<MetadataRoute.Sitemap> {
   if (!tsnConfigurado()) return []
   try {
     const catalogo = await catalogoTsn()
-    return catalogo.map(p => ({
+    const categorias = categoriasDe(catalogo).map(c => ({
+      url: `${SITE_URL}${urlCategoriaNacional(c.nombre)}`,
+      lastModified: new Date(),
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    }))
+    return [...categorias, ...catalogo.map(p => ({
       url: `${SITE_URL}${urlProductoNacional(p)}`,
       lastModified: p.actualizado ? new Date(p.actualizado) : new Date(),
       changeFrequency: 'weekly' as const,
       priority: 0.7,
-    }))
+    }))]
   } catch (error) {
     console.error('sitemap: catálogo nacional', error)
     return []

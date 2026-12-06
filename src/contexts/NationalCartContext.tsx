@@ -4,6 +4,7 @@
 // (StoreCartContext) para que nunca se mezclen productos de recoger y de paquetería.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { medir } from '@/lib/medicion'
 
 export const MAX_PIEZAS_POR_PRODUCTO = 20
 
@@ -67,6 +68,7 @@ export function NationalCartProvider({ children }: { children: React.ReactNode }
 
   const agregar = useCallback((nuevo: NuevoItem, cantidad = 1) => {
     const clave = claveDe(nuevo)
+    medir('add_to_cart', [{ id: nuevo.id, nombre: nuevo.nombre, precio: nuevo.precio, cantidad: Math.max(cantidad, nuevo.cantidad_minima ?? 1) }])
     setItems(prev => {
       const existente = prev.find(i => i.clave === clave)
       if (existente) {

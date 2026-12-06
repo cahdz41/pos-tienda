@@ -10,7 +10,7 @@ import type { NextRequest } from 'next/server'
 const DOMINIO_VIEJO = 'pos-storeonline.duckdns.org'
 const DOMINIO_TIENDA = 'chocholand.cloud'
 const esPublica = (ruta: string) =>
-  ruta === '/tienda' || ruta.startsWith('/tienda/') || ruta === '/sitemap.xml' || ruta === '/robots.txt'
+  ruta === '/tienda' || ruta.startsWith('/tienda/') || ruta.startsWith('/feeds/') || ruta === '/sitemap.xml' || ruta === '/robots.txt'
 
 export function proxy(request: NextRequest) {
   const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
