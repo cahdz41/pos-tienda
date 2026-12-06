@@ -9,6 +9,7 @@ import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
 import CategoriasNav from '@/components/tienda/nacional/CategoriasNav'
+import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { ComoComprar, Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/InfoNacional'
 
 // Una página por categoría del catálogo nacional (mismo catálogo en caché de 15 min).
@@ -98,6 +99,7 @@ export default async function CategoriaNacional({ params }: Props) {
           </p>
           <CategoriasNav categorias={categorias} actual={nombre} />
           <SellosConfianza />
+          <RedesConfianza />
         </div>
       </header>
 

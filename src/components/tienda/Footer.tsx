@@ -6,8 +6,7 @@ const LOGO_SM = cldUrl(LOGO_URL, { width: 88, crop: 'fill' })
 
 const WHATSAPP = '524427086715'
 const WA_LINK = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('¡Hola! Me interesa un producto de Chocholand.')}`
-const INSTAGRAM = 'https://instagram.com/chocholand_suplementos_qro1'
-const FACEBOOK = 'https://www.facebook.com/share/1NnCFaa9Nb/'
+import { FACEBOOK, INSTAGRAM } from '@/lib/redes'
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('15 de Mayo 5B, Centro, Querétaro, Qro.')
 
 const heading: React.CSSProperties = {

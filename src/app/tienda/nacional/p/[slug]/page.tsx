@@ -10,6 +10,7 @@ import { idDeSlug, urlProductoNacional } from '@/lib/productoNacionalUrl'
 import { fmt } from '@/components/tienda/nacional/formato'
 import AgregarFicha from '@/components/tienda/nacional/AgregarFicha'
 import MedirEvento from '@/components/tienda/nacional/MedirEvento'
+import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/InfoNacional'
 
 // Ficha de un producto del catálogo nacional. Sale del mismo catálogo en caché (15 min),
@@ -133,6 +134,7 @@ export default async function FichaNacional({ params }: Props) {
             <li><span aria-hidden="true">📍</span><span><b>Querétaro:</b> recógelo gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}. Listo en 2 días.</span></li>
             <li><span aria-hidden="true">💬</span><span>{process.env.MP_ACCESS_TOKEN ? <><b>Pago seguro:</b> en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp.</> : <><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</>}</span></li>
           </ul>
+          <RedesConfianza compacto />
           <p style={{ margin: '16px 0 0', fontSize: '13px' }}>
             <Link href="/tienda/envios" style={{ color: '#C8102E', fontWeight: 600 }}>Política de envíos</Link>
             {' · '}

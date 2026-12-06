@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useStoreCart } from '@/contexts/StoreCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
 import { cldUrl } from '@/lib/cloudinary'
+import { FACEBOOK, INSTAGRAM } from '@/lib/redes'
+import { IconoFacebook, IconoInstagram } from '@/components/tienda/IconosRedes'
 
 const LOGO_URL = 'https://res.cloudinary.com/dflnist9g/image/upload/v1776893327/303479618_567324658514485_3402746677447074430_n_dujqec.jpg'
 const LOGO_SM = cldUrl(LOGO_URL, { width: 88, crop: 'fill' }) // 44px @2x
@@ -34,7 +36,12 @@ export default function StoreNav() {
           .store-nav-logo  { width: 36px !important; height: 36px !important; }
           .store-nav-brand { font-size: 15px !important; letter-spacing: 0.04em !important; }
           .store-nav-account { max-width: 108px !important; }
+          .store-nav-red { width: 34px !important; height: 34px !important; }
         }
+        @media (max-width: 420px) { .store-nav-brand { display: none !important; } }
+        .store-nav-red { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #fff; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; flex-shrink: 0; }
+        .store-nav-red:hover { transform: translateY(-1px); box-shadow: 0 0 14px rgba(255,255,255,0.25); }
+        .store-nav-red:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
       `}</style>
 
       <nav className="store-nav" style={{
@@ -74,6 +81,16 @@ export default function StoreNav() {
 
         {/* Zona derecha */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+
+          {/* Redes sociales: a la vista para dar confianza (somos tienda física en Querétaro) */}
+          <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram de Chocholand" title="Síguenos en Instagram"
+            className="store-nav-red" style={{ background: 'linear-gradient(45deg, #C13584, #833AB4 60%, #405DE6)' }}>
+            <IconoInstagram />
+          </a>
+          <a href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="Facebook de Chocholand" title="Síguenos en Facebook"
+            className="store-nav-red" style={{ background: '#1877F2' }}>
+            <IconoFacebook />
+          </a>
 
           {/* Link de cuenta */}
           {user ? (

@@ -94,6 +94,18 @@ export const ESTILOS_NACIONAL = `
 .nx-faq summary::after { content: '+'; font-size: 20px; line-height: 1; color: #8A8A8A; }
 .nx-faq details[open] summary::after { content: '−'; }
 .nx-faq p { margin: 10px 0 0; color: #4A4A4A; line-height: 1.65; font-size: 14.5px; max-width: 820px; }
+.nx-redes { margin-top: 14px; background: #FFFFFF; border: 1px solid #ECEAE5; border-left: 4px solid #C8102E; border-radius: 14px; padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; }
+.nx-redes-texto b { display: block; font-size: 15px; color: #141414; }
+.nx-redes-texto span { display: block; font-size: 13px; color: #6B6B6B; margin-top: 3px; line-height: 1.45; max-width: 520px; }
+.nx-redes-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.nx-red { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #FFFFFF; text-decoration: none; transition: transform 0.15s, opacity 0.15s; }
+.nx-red:hover { transform: translateY(-1px); opacity: 0.92; }
+.nx-red:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
+.nx-red-ig { background: linear-gradient(45deg, #C13584, #833AB4 60%, #405DE6); }
+.nx-red-fb { background: #1877F2; }
+.nx-red-mapa { background: #141414; }
+.nx-redes-compacto { margin-top: 18px; padding: 12px 14px; }
+.nx-redes-compacto .nx-red { padding: 8px 12px; font-size: 13px; }
 .nx-contacto { margin-top: 48px; background: #141414; color: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 .nx-contacto p { margin: 4px 0 0; color: rgba(255, 255, 255, 0.75); font-size: 14px; line-height: 1.5; }
 .nx-contacto strong { font-size: 18px; }

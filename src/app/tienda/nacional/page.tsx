@@ -6,6 +6,7 @@ import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
 import CategoriasNav from '@/components/tienda/nacional/CategoriasNav'
+import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { categoriasDe } from '@/lib/categoriasNacional'
 import {
   ComoComprar, Contacto, JsonLd, PreguntasFrecuentes, SellosConfianza, jsonLdPreguntas, jsonLdTienda,
@@ -87,6 +88,7 @@ export default async function NacionalPage() {
           </p>
           <CategoriasNav categorias={categoriasDe(productos)} />
           <SellosConfianza />
+          <RedesConfianza />
           <p className="nx-aviso">
             📍 <strong>¿Estás en Querétaro?</strong> Recógelo gratis en tienda o te lo llevamos a domicilio por ${ENVIO_LOCAL_COSTO}{' '}
             (gratis con {ENVIO_GRATIS_PIEZAS} participantes). Listo en 2 días. <Link href="/tienda/envios">Política de envíos</Link>

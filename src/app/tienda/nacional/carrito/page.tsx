@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { medir } from '@/lib/medicion'
+import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { useEffect, useMemo, useState } from 'react'
 import { useNationalCart } from '@/contexts/NationalCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
@@ -404,6 +405,7 @@ export default function CarritoNacionalPage() {
               <li>📦 {modo === 'paqueteria' ? 'Te mandamos tu número de guía para rastrear el paquete.' : 'Tienda física: 15 de Mayo 5B, Centro, Querétaro.'}</li>
               <li>🔒 Tus datos solo se usan para entregarte tu pedido.</li>
             </ul>
+            <RedesConfianza compacto />
           </form>
         </div>
       )}
