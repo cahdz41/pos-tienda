@@ -393,6 +393,12 @@ export default function CarritoNacionalPage() {
             <p style={{ fontSize: '12px', color: '#6B6B6B', margin: '10px 0 0', lineHeight: 1.5 }}>
               Al hacer tu pedido eliges cómo pagar. {modo === 'paqueteria' ? 'Enviamos tu pedido cuando confirmamos el pago.' : 'Preparamos tu pedido cuando confirmamos el pago.'}
             </p>
+            <p style={{ fontSize: '12px', color: '#6B6B6B', margin: '8px 0 0', lineHeight: 1.5 }}>
+              Al hacer tu pedido aceptas los{' '}
+              <Link href="/tienda/terminos" target="_blank" style={{ color: '#C8102E', fontWeight: 600 }}>Términos y condiciones</Link>, la política de{' '}
+              <Link href="/tienda/devoluciones" target="_blank" style={{ color: '#C8102E', fontWeight: 600 }}>Cambios y devoluciones</Link> y el{' '}
+              <Link href="/tienda/aviso-de-privacidad" target="_blank" style={{ color: '#C8102E', fontWeight: 600 }}>Aviso de privacidad</Link>.
+            </p>
             <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: '12px 14px', background: '#F6F4EF', borderRadius: '12px', fontSize: '12.5px', color: '#4A4A4A', lineHeight: 1.6 }}>
               <li>💬 Te atendemos por WhatsApp si tienes cualquier duda.</li>
               <li>📦 {modo === 'paqueteria' ? 'Te mandamos tu número de guía para rastrear el paquete.' : 'Tienda física: 15 de Mayo 5B, Centro, Querétaro.'}</li>

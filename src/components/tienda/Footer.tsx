@@ -159,7 +159,17 @@ export default function Footer() {
         textAlign: 'center',
         fontSize: '12px', color: 'rgba(255,255,255,0.35)',
       }}>
-        © {new Date().getFullYear()} Chocholand Suplementos · Querétaro, México
+        <nav aria-label="Información legal" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px 18px', marginBottom: '10px' }}>
+          {[
+            ['/tienda/terminos', 'Términos y condiciones'],
+            ['/tienda/aviso-de-privacidad', 'Aviso de privacidad'],
+            ['/tienda/devoluciones', 'Cambios y devoluciones'],
+            ['/tienda/envios', 'Política de envíos'],
+          ].map(([ruta, texto]) => (
+            <Link key={ruta} href={ruta} style={{ color: 'rgba(255,255,255,0.6)', textDecoration: 'none' }}>{texto}</Link>
+          ))}
+        </nav>
+        © {new Date().getFullYear()} Suplementos Deportivos Chocholand · Querétaro, México
       </div>
     </footer>
   )

@@ -41,6 +41,10 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
     respuesta: 'Te contactamos por WhatsApp para corregirla antes de enviar. Revisa bien tu código postal y número exterior al hacer tu pedido.',
   },
   {
+    pregunta: '¿Puedo cambiar o devolver un producto?',
+    respuesta: 'Si recibes un producto que no pediste, dañado o con defecto, avísanos dentro de las 24 horas hábiles siguientes a recibirlo, con un video de cuando abriste el paquete, y lo resolvemos sin costo para ti. Los suplementos no tienen cambio por sabor, consistencia o tamaño de la pastilla. Puedes cancelar sin costo mientras tu pedido no haya sido enviado. Detalles en nuestra política de cambios y devoluciones (chocholand.cloud/tienda/devoluciones).',
+  },
+  {
     pregunta: '¿Cómo funcionan los combos?',
     respuesta: 'En los combos eliges el sabor de cada producto. Solo te mostramos sabores con existencia, y en tu pedido aparece exactamente lo que elegiste.',
   },
