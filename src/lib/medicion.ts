@@ -2,7 +2,10 @@
 // Solo se activa si existen NEXT_PUBLIC_GA_ID y/o NEXT_PUBLIC_META_PIXEL_ID; si no, no hace nada.
 // Nunca mandamos datos personales (nombre, teléfono, correo, dirección): solo productos y montos.
 
-export const GA_ID = process.env.NEXT_PUBLIC_GA_ID?.trim() || ''
+// El ID de Google Analytics no es secreto (va en el código de la página). Si no hay variable,
+// se usa el de la tienda, solo en producción (así las pruebas locales no ensucian las cifras).
+const GA_ID_TIENDA = 'G-6YLZM3188K'
+export const GA_ID = process.env.NEXT_PUBLIC_GA_ID?.trim() || (process.env.NODE_ENV === 'production' ? GA_ID_TIENDA : '')
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || ''
 
 export interface ArticuloMedido {
