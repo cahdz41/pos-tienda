@@ -103,6 +103,7 @@ export const ESTILOS_NACIONAL = `
 .nx-red:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
 .nx-red-ig { background: linear-gradient(45deg, #C13584, #833AB4 60%, #405DE6); }
 .nx-red-fb { background: #1877F2; }
+.nx-red-tt { background: #000000; }
 .nx-red-mapa { background: #141414; }
 .nx-redes-compacto { margin-top: 18px; padding: 12px 14px; }
 .nx-redes-compacto .nx-red { padding: 8px 12px; font-size: 13px; }

@@ -4,8 +4,8 @@ import Link from 'next/link'
 import { useStoreCart } from '@/contexts/StoreCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
 import { cldUrl } from '@/lib/cloudinary'
-import { FACEBOOK, INSTAGRAM } from '@/lib/redes'
-import { IconoFacebook, IconoInstagram } from '@/components/tienda/IconosRedes'
+import { FACEBOOK, INSTAGRAM, TIKTOK } from '@/lib/redes'
+import { IconoFacebook, IconoInstagram, IconoTikTok } from '@/components/tienda/IconosRedes'
 
 const LOGO_URL = 'https://res.cloudinary.com/dflnist9g/image/upload/v1776893327/303479618_567324658514485_3402746677447074430_n_dujqec.jpg'
 const LOGO_SM = cldUrl(LOGO_URL, { width: 88, crop: 'fill' }) // 44px @2x
@@ -36,7 +36,8 @@ export default function StoreNav() {
           .store-nav-logo  { width: 36px !important; height: 36px !important; }
           .store-nav-brand { font-size: 15px !important; letter-spacing: 0.04em !important; }
           .store-nav-account { max-width: 108px !important; }
-          .store-nav-red { width: 34px !important; height: 34px !important; }
+          .store-nav-red { width: 32px !important; height: 32px !important; }
+          .store-nav-derecha { gap: 6px !important; }
         }
         @media (max-width: 420px) { .store-nav-brand { display: none !important; } }
         .store-nav-red { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #fff; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; flex-shrink: 0; }
@@ -80,7 +81,7 @@ export default function StoreNav() {
         </Link>
 
         {/* Zona derecha */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+        <div className="store-nav-derecha" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
 
           {/* Redes sociales: a la vista para dar confianza (somos tienda física en Querétaro) */}
           <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram de Chocholand" title="Síguenos en Instagram"
@@ -90,6 +91,10 @@ export default function StoreNav() {
           <a href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="Facebook de Chocholand" title="Síguenos en Facebook"
             className="store-nav-red" style={{ background: '#1877F2' }}>
             <IconoFacebook />
+          </a>
+          <a href={TIKTOK} target="_blank" rel="noopener noreferrer" aria-label="TikTok de Chocholand" title="Síguenos en TikTok"
+            className="store-nav-red" style={{ background: '#000000', border: '1px solid rgba(255,255,255,0.25)' }}>
+            <IconoTikTok />
           </a>
 
           {/* Link de cuenta */}

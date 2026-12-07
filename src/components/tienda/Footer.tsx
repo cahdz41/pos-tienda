@@ -6,7 +6,8 @@ const LOGO_SM = cldUrl(LOGO_URL, { width: 88, crop: 'fill' })
 
 const WHATSAPP = '524427086715'
 const WA_LINK = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('¡Hola! Me interesa un producto de Chocholand.')}`
-import { FACEBOOK, INSTAGRAM } from '@/lib/redes'
+import { FACEBOOK, INSTAGRAM, TIKTOK } from '@/lib/redes'
+import { IconoTikTok } from '@/components/tienda/IconosRedes'
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('15 de Mayo 5B, Centro, Querétaro, Qro.')
 
 const heading: React.CSSProperties = {
@@ -115,6 +116,13 @@ export default function Footer() {
               </svg>
             </span>
             Facebook
+          </a>
+
+          <a href={TIKTOK} target="_blank" rel="noopener noreferrer" style={rowLink}>
+            <span style={iconWrap}>
+              <IconoTikTok size={16} />
+            </span>
+            TikTok
           </a>
         </div>
 

@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_GUIA, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
-import { FACEBOOK, INSTAGRAM } from '@/lib/redes'
-import { IconoFacebook, IconoInstagram } from '@/components/tienda/IconosRedes'
+import { FACEBOOK, INSTAGRAM, TIKTOK } from '@/lib/redes'
+import { IconoFacebook, IconoInstagram, IconoTikTok } from '@/components/tienda/IconosRedes'
 
 // Contenido que da confianza en el catálogo nacional: sellos, cómo comprar, preguntas
 // frecuentes y contacto. Las preguntas también van a Google como datos estructurados (FAQ).
@@ -128,6 +128,7 @@ export function Contacto() {
         <a href={WA_LINK} target="_blank" rel="noopener noreferrer" className="nx-wa">💬 Escríbenos por WhatsApp</a>
         <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-ig"><IconoInstagram /> Instagram</a>
         <a href={FACEBOOK} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-fb"><IconoFacebook /> Facebook</a>
+        <a href={TIKTOK} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-tt"><IconoTikTok /> TikTok</a>
       </div>
     </section>
   )
@@ -151,7 +152,7 @@ export function jsonLdTienda() {
       addressCountry: DIRECCION.pais,
     },
     areaServed: { '@type': 'Country', name: 'México' },
-    sameAs: [INSTAGRAM, FACEBOOK],
+    sameAs: [INSTAGRAM, FACEBOOK, TIKTOK],
   }
 }
 

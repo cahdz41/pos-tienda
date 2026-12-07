@@ -1,5 +1,5 @@
-import { FACEBOOK, INSTAGRAM, INSTAGRAM_USUARIO, MAPS_TIENDA, DIRECCION_TIENDA } from '@/lib/redes'
-import { IconoFacebook, IconoInstagram, IconoUbicacion } from '@/components/tienda/IconosRedes'
+import { FACEBOOK, INSTAGRAM, INSTAGRAM_USUARIO, MAPS_TIENDA, DIRECCION_TIENDA, TIKTOK } from '@/lib/redes'
+import { IconoFacebook, IconoInstagram, IconoTikTok, IconoUbicacion } from '@/components/tienda/IconosRedes'
 
 /**
  * "Somos tienda física en Querétaro": ligas grandes a Instagram, Facebook y Google Maps,
@@ -19,6 +19,9 @@ export default function RedesConfianza({ compacto = false }: { compacto?: boolea
         </a>
         <a href={FACEBOOK} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-fb" aria-label="Facebook de Chocholand">
           <IconoFacebook /> Facebook
+        </a>
+        <a href={TIKTOK} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-tt" aria-label="TikTok de Chocholand">
+          <IconoTikTok /> TikTok
         </a>
         <a href={MAPS_TIENDA} target="_blank" rel="noopener noreferrer" className="nx-red nx-red-mapa" aria-label="Ver la tienda en Google Maps">
           <IconoUbicacion /> Ver tienda
