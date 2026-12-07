@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import ImagenSabor from '@/components/tienda/ImagenSabor'
 import FlavorSelector from '@/components/tienda/FlavorSelector'
 import type { StoreVariant } from '@/types'
 import type { Metadata } from 'next'
-import { cldUrl } from '@/lib/cloudinary'
 import ProductEnrichedContent from '@/components/tienda/ProductEnrichedContent'
 import ProductAnalytics from '@/components/tienda/ProductAnalytics'
 import type { StoreProductContent } from '@/lib/storeProductContent'
@@ -144,23 +144,7 @@ export default async function ProductoPage({ params }: Props) {
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-          {imageUrl ? (
-            <img
-              src={cldUrl(imageUrl, { width: 700 })}
-              alt={product.name}
-              style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '16px' }}
-            />
-          ) : (
-            <span style={{
-              fontFamily: 'var(--font-barlow-condensed, system-ui)',
-              fontWeight: 800,
-              fontSize: '120px',
-              color: '#1A1A1A',
-              userSelect: 'none',
-            }}>
-              {product.name.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <ImagenSabor productId={product.id} inicial={variants[0]?.image_url ?? imageUrl ?? null} alt={product.name} />
         </div>
 
         {/* Info */}

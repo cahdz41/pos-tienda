@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import ImagenSabor from '@/components/tienda/ImagenSabor'
 import OfferFlavorSelector from '@/components/tienda/OfferFlavorSelector'
 import type { StoreVariant } from '@/types'
 import type { Metadata } from 'next'
-import { cldUrl } from '@/lib/cloudinary'
 import ProductEnrichedContent from '@/components/tienda/ProductEnrichedContent'
 import ProductAnalytics from '@/components/tienda/ProductAnalytics'
 import type { StoreProductContent } from '@/lib/storeProductContent'
@@ -180,23 +180,7 @@ export default async function OfertaPage({ params }: Props) {
               -{pct}%
             </div>
           )}
-          {imageUrl ? (
-            <img
-              src={cldUrl(imageUrl, { width: 700 })}
-              alt={productName}
-              style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '16px' }}
-            />
-          ) : (
-            <span style={{
-              fontFamily: 'var(--font-barlow-condensed, system-ui)',
-              fontWeight: 800,
-              fontSize: '120px',
-              color: '#1A1A1A',
-              userSelect: 'none',
-            }}>
-              {productName.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <ImagenSabor productId={productId} inicial={imageUrl ?? null} alt={productName} />
         </div>
 
         {/* Info */}

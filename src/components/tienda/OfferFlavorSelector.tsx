@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useStoreCart } from '@/contexts/StoreCartContext'
 import type { StoreVariant } from '@/types'
 import { trackStoreProductEvent } from './ProductAnalytics'
+import { elegirFotoSabor } from './ImagenSabor'
 
 interface Props {
   variants: StoreVariant[]
@@ -63,6 +64,7 @@ export default function OfferFlavorSelector({
                 key={v.id}
                 onClick={() => {
                   setSelected(v)
+                  elegirFotoSabor(productId, v.image_url ?? fallbackImageUrl)
                   if (v.id !== selected.id) trackStoreProductEvent('flavor_select', productId, v.id, 'offer')
                 }}
                 style={{

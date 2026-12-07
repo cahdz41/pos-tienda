@@ -114,9 +114,9 @@ export default function PackageFlavorSelector({
                 flexShrink: 0, overflow: 'hidden',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                {p.productImage ? (
+                {(selections[i]?.image_url ?? p.productImage) ? (
                   <img
-                    src={cldUrl(p.productImage, { width: 160 })}
+                    src={cldUrl(selections[i]?.image_url ?? p.productImage, { width: 160 })}
                     alt={p.productName}
                     loading="lazy"
                     decoding="async"
