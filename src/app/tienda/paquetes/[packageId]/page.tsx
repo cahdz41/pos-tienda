@@ -5,6 +5,7 @@ import PackageFlavorSelector from '@/components/tienda/PackageFlavorSelector'
 import type { StoreVariant, Package, PackageProduct } from '@/types'
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
+import { aplicarFotosTsn } from '@/lib/fotosTsn'
 
 interface Props {
   params: Promise<{ packageId: string }>
@@ -111,7 +112,7 @@ export default async function PaquetePage({ params }: Props) {
         `)
         .in('id', productIds)
 
-      for (const p of (products ?? [])) {
+      for (const p of await aplicarFotosTsn(products ?? [])) {
         productMap.set(p.id, {
           name: p.name,
           image_url: p.image_url,

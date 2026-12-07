@@ -124,6 +124,23 @@ export async function catalogoTsn(): Promise<TsnProducto[]> {
   return productos
 }
 
+/**
+ * Catálogo completo INCLUYENDO agotados (para fotos: un sabor agotado en TSN puede
+ * tener existencia en la tienda local). Misma caché de 15 minutos.
+ */
+export async function catalogoTsnConAgotados(): Promise<TsnProducto[]> {
+  const productos: TsnProducto[] = []
+  for (let pagina = 1; pagina <= 20; pagina++) {
+    const data = await llamar<{ paginas: number; productos: TsnProducto[] }>(
+      `/catalogo?pagina=${pagina}&por_pagina=500`,
+      { next: { revalidate: CATALOGO_REVALIDAR_S, tags: ['tsn-catalogo'] } },
+    )
+    productos.push(...data.productos)
+    if (pagina >= data.paginas) break
+  }
+  return productos
+}
+
 /** Un producto al momento (sin caché): para validar precios y stock antes de guardar un pedido. */
 export async function productoTsn(id: string): Promise<TsnProducto | null> {
   try {

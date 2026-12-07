@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { aplicarFotosTsn } from '@/lib/fotosTsn'
 
 export async function GET() {
   const supabase = createClient(
@@ -29,7 +30,7 @@ export async function GET() {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   // Excluir categorías ocultas; solo variantes con stock > 0
-  const products = (data ?? [])
+  const products = (await aplicarFotosTsn(data ?? []))
     .filter(p => !hiddenCats.has(p.category))
     .map(p => ({
       ...p,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Offer, StoreProduct, StoreVariant } from '@/types'
 import { minimumAvailablePrice, selectRelatedProducts } from '@/lib/relatedProducts'
+import { aplicarFotosTsn } from '@/lib/fotosTsn'
 
 interface RelatedProductsResult {
   products: StoreProduct[]
@@ -38,7 +39,7 @@ export async function getRelatedProducts(
   }
 
   const products = selectRelatedProducts(
-    (candidates ?? []) as StoreProduct[],
+    await aplicarFotosTsn((candidates ?? []) as StoreProduct[]),
     currentProductId,
     category,
     minimumAvailablePrice(currentVariants),

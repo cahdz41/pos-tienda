@@ -11,6 +11,7 @@ import type { StoreProductContent } from '@/lib/storeProductContent'
 import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel'
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
 import { SITE_URL } from '@/lib/site'
+import { aplicarFotosTsn } from '@/lib/fotosTsn'
 
 interface Props {
   params: Promise<{ productId: string }>
@@ -85,7 +86,7 @@ export default async function ProductoPage({ params }: Props) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   )
 
-  const { data: product } = await supabase
+  const { data: productRow } = await supabase
     .from('products')
     .select(`
       id, name, category, image_url, store_description,
@@ -95,6 +96,8 @@ export default async function ProductoPage({ params }: Props) {
     `)
     .eq('id', productId)
     .single()
+  // Fotos por sabor de TSN en los sabores enlazados (Config. Tienda → Fotos TSN).
+  const product = productRow ? (await aplicarFotosTsn([productRow]))[0] : null
 
   if (!product) notFound()
 

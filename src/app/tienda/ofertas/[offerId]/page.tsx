@@ -11,6 +11,7 @@ import type { StoreProductContent } from '@/lib/storeProductContent'
 import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel'
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
 import { SITE_URL } from '@/lib/site'
+import { aplicarFotosTsn } from '@/lib/fotosTsn'
 
 interface Props {
   params: Promise<{ offerId: string }>
@@ -88,7 +89,7 @@ export default async function OfertaPage({ params }: Props) {
       .single()
 
     if (variantRow?.product_id) {
-      const { data: product } = await supabase
+      const { data: productRow } = await supabase
         .from('products')
         .select(`
           id, name, category, image_url, store_description,
@@ -98,6 +99,7 @@ export default async function OfertaPage({ params }: Props) {
         `)
         .eq('id', variantRow.product_id)
         .single()
+      const product = productRow ? (await aplicarFotosTsn([productRow]))[0] : null
 
       if (product) {
         productId = product.id
