@@ -6,6 +6,7 @@ import { cldUrl } from '@/lib/cloudinary'
 import { ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
 import type { ProductoNacional } from '@/lib/tsnApi'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
+import { ordenCategoria } from '@/lib/categoriasChocholand'
 import { useNationalCart } from '@/contexts/NationalCartContext'
 import ComboSabores from '@/components/tienda/nacional/ComboSabores'
 import { fmt } from '@/components/tienda/nacional/formato'
@@ -33,7 +34,8 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
   const inicioRef = useRef<HTMLDivElement>(null)
 
   const categorias = useMemo(
-    () => Array.from(new Set(productos.flatMap(p => p.categoria ? [p.categoria] : []))).sort(),
+    () => Array.from(new Set(productos.flatMap(p => p.categoria ? [p.categoria] : [])))
+      .sort((a, b) => ordenCategoria(a) - ordenCategoria(b) || a.localeCompare(b, 'es')),
     [productos],
   )
 

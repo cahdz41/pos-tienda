@@ -2,14 +2,18 @@
 // Funciones puras: se prueban en tests/categoriasNacional.test.mjs.
 
 import { slugProducto } from './productoNacionalUrl.ts'
+import { ordenCategoria } from './categoriasChocholand.ts'
 
 export const slugCategoria = (categoria: string) => slugProducto(categoria)
 export const urlCategoriaNacional = (categoria: string) => `/tienda/nacional/c/${slugCategoria(categoria)}`
 
-/** Mínimo de productos para que una categoría tenga su propia página (menos se ve vacía). */
-export const MIN_PRODUCTOS_CATEGORIA = 3
+/**
+ * Mínimo de productos para que una categoría tenga su propia página.
+ * Las categorías ya son las 18 fijas de chocholand, así que basta con que tenga uno.
+ */
+export const MIN_PRODUCTOS_CATEGORIA = 1
 
-/** Categorías con su número de productos, de la más grande a la más chica (agrupadas por slug). */
+/** Categorías con su número de productos, en el orden fijo de chocholand (agrupadas por slug). */
 export function categoriasDe(productos: { categoria: string | null }[]): { nombre: string; slug: string; cuantos: number }[] {
   const grupos = new Map<string, Map<string, number>>()
   for (const p of productos) {
@@ -23,7 +27,7 @@ export function categoriasDe(productos: { categoria: string | null }[]): { nombr
   return [...grupos]
     .map(([slug, nombres]) => ({ slug, nombre: masRepetido(nombres), cuantos: [...nombres.values()].reduce((a, b) => a + b, 0) }))
     .filter(c => c.cuantos >= MIN_PRODUCTOS_CATEGORIA)
-    .sort((a, b) => b.cuantos - a.cuantos || a.nombre.localeCompare(b.nombre, 'es'))
+    .sort((a, b) => ordenCategoria(a.nombre) - ordenCategoria(b.nombre) || b.cuantos - a.cuantos || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 const masRepetido = (veces: Map<string, number>) => [...veces].sort((a, b) => b[1] - a[1])[0][0]

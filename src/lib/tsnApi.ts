@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { PedidoTsnFlujo } from './flujoTsn'
+import { conCategoriaChocholand } from './categoriasChocholand'
 
 // Cliente de la API de socios de TSN (catálogo de envío nacional / dropshipping).
 // La llave (TSN_API_KEY) solo vive en el servidor: el precio de distribuidor nunca
@@ -106,7 +107,10 @@ async function llamar<T>(ruta: string, init: RequestInit & { next?: { revalidate
   return data as T
 }
 
-/** Catálogo completo (todas las páginas), sin agotados. Incluye CBD y fármacos. */
+/**
+ * Catálogo completo (todas las páginas), sin agotados. Incluye CBD y fármacos.
+ * La categoría ya viene cambiada a las 18 de chocholand (ver categoriasChocholand.ts).
+ */
 export async function catalogoTsn(): Promise<TsnProducto[]> {
   const productos: TsnProducto[] = []
   for (let pagina = 1; pagina <= 20; pagina++) {
@@ -114,7 +118,7 @@ export async function catalogoTsn(): Promise<TsnProducto[]> {
       `/catalogo?pagina=${pagina}&por_pagina=500&disponibles=1`,
       { next: { revalidate: CATALOGO_REVALIDAR_S, tags: ['tsn-catalogo'] } },
     )
-    productos.push(...data.productos)
+    productos.push(...data.productos.map(conCategoriaChocholand))
     if (pagina >= data.paginas) break
   }
   return productos
@@ -124,7 +128,7 @@ export async function catalogoTsn(): Promise<TsnProducto[]> {
 export async function productoTsn(id: string): Promise<TsnProducto | null> {
   try {
     const data = await llamar<{ producto: TsnProducto }>(`/catalogo/${encodeURIComponent(id)}`, { cache: 'no-store' })
-    return data.producto
+    return conCategoriaChocholand(data.producto)
   } catch (error) {
     if (error instanceof TsnApiError && error.status === 404) return null
     throw error

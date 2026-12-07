@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { cache } from 'react'
 import { catalogoTsn, productoPublico, tsnConfigurado } from '@/lib/tsnApi'
 import { categoriaPorSlug, categoriasDe, urlCategoriaNacional } from '@/lib/categoriasNacional'
+import { categoriaDeSlugViejo } from '@/lib/categoriasChocholand'
 import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
@@ -55,7 +56,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoriaNacional({ params }: Props) {
   const { categoria } = await params
   const datos = await buscar(categoria)
-  if (!datos) notFound()
+  if (!datos) {
+    // Ligas viejas (categorías de TSN, p. ej. /c/proteina en estados de WhatsApp) → categoría nueva.
+    const nueva = categoriaDeSlugViejo(categoria)
+    if (nueva && urlCategoriaNacional(nueva) !== urlCategoriaNacional(categoria)) permanentRedirect(urlCategoriaNacional(nueva))
+    notFound()
+  }
   const { nombre, productos, categorias } = datos
   const url = `${SITE_URL}${urlCategoriaNacional(nombre)}`
   const marcas = marcasDe(productos)
