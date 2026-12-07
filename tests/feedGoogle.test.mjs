@@ -24,6 +24,14 @@ test('nunca entran CBD, Delta 8, fármacos ni restringidos', () => {
   assert.equal(entraEnFeed(prod({ nombre: 'Clenbuterol' })), false)
 })
 
+test('no entran suplementos que Google no aprueba', () => {
+  for (const nombre of ['GOT7. YOHIMBINE + CAFFEINE, 100 CAPS.', 'PURE NUTRITION. DHEA, 500 MG.', 'NUTRICOST. MELATONIN GUMMIES 3MG.',
+    'H&L PHARMA. SLEEP, GABA (100 MG.) + MELATONINA (2.5 MG.)', 'PURE NUTRITION. SYNEPHRINE, 10 MG.']) {
+    assert.equal(entraEnFeed(prod({ nombre })), false, nombre)
+  }
+  assert.equal(entraEnFeed(prod({ nombre: 'NUTRICOST. KSM-66 ASHWAGANDHA, 600 MG.' })), true)
+})
+
 test('no entran sin foto, agotados o sin precio', () => {
   assert.equal(entraEnFeed(prod({ foto_url: null })), false)
   assert.equal(entraEnFeed(prod({ disponibilidad: 'agotado' })), false)
