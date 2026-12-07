@@ -285,7 +285,7 @@ MP_ACCESS_TOKEN=<access token de producción de Mercado Pago>
 # ── Medición de ventas (opcionales; solo cargan en /tienda, nunca en el POS) ─
 # Google Analytics 4: ID de medición (empieza con G-). Píxel de Meta: número del píxel.
 NEXT_PUBLIC_GA_ID=<G-XXXXXXXXXX>   # opcional: sin ella se usa el de la tienda, G-6YLZM3188K
-NEXT_PUBLIC_META_PIXEL_ID=<número del píxel de Meta>
+NEXT_PUBLIC_META_PIXEL_ID=<número del píxel de Meta>   # opcional: sin ella se usa el de la tienda, 3678783452285798
 ```
 
 > Medición: `NEXT_PUBLIC_GA_ID` y `NEXT_PUBLIC_META_PIXEL_ID` se meten al compilar (`npm run build` y

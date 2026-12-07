@@ -6,7 +6,9 @@
 // se usa el de la tienda, solo en producción (así las pruebas locales no ensucian las cifras).
 const GA_ID_TIENDA = 'G-6YLZM3188K'
 export const GA_ID = process.env.NEXT_PUBLIC_GA_ID?.trim() || (process.env.NODE_ENV === 'production' ? GA_ID_TIENDA : '')
-export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || ''
+// Píxel de Meta (Facebook/Instagram), conjunto de datos "Chocholand tienda web". Tampoco es secreto.
+const META_PIXEL_TIENDA = '3678783452285798'
+export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || (process.env.NODE_ENV === 'production' ? META_PIXEL_TIENDA : '')
 
 export interface ArticuloMedido {
   id: string
