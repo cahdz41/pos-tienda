@@ -3,6 +3,6 @@
 
 export const INSTAGRAM = 'https://instagram.com/chocholand_suplementos_qro1'
 export const INSTAGRAM_USUARIO = '@chocholand_suplementos_qro1'
-export const FACEBOOK = 'https://www.facebook.com/share/1NnCFaa9Nb/'
+export const FACEBOOK = 'https://www.facebook.com/chocholandqro'
 export const DIRECCION_TIENDA = '15 de Mayo 5B, Centro, Querétaro'
 export const MAPS_TIENDA = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Chocholand Suplementos, 15 de Mayo 5B, Centro, Querétaro, Qro.')
