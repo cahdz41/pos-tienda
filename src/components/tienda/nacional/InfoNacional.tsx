@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_GUIA, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_GUIA, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
 import { FACEBOOK, INSTAGRAM, TIKTOK } from '@/lib/redes'
 import { IconoFacebook, IconoInstagram, IconoTikTok } from '@/components/tienda/IconosRedes'
@@ -18,7 +18,7 @@ const MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURICompo
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: '¿Cuánto cuesta el envío?',
-    respuesta: `El envío por paquetería cuesta $${ENVIO_COSTO_GUIA} por paquete de hasta ${ENVIO_KG_POR_GUIA} kg. Es gratis si tu pedido lleva ${ENVIO_GRATIS_PIEZAS} productos con la etiqueta «Participa en envío gratis». Si tu pedido califica pero pesa más de ${ENVIO_KG_POR_GUIA} kg y va en varios paquetes, el primero va gratis y los demás cuestan $${ENVIO_COSTO_GUIA} cada uno. El total exacto lo ves en tu carrito antes de pedir.`,
+    respuesta: `El envío por paquetería cuesta $${ENVIO_COSTO_GUIA} por paquete de hasta ${ENVIO_KG_POR_GUIA} kg. Es gratis si tu pedido lleva ${ENVIO_GRATIS_PIEZAS} productos con la etiqueta «Participa en envío gratis». Si tu pedido lleva un combo, el envío cuesta solo $${ENVIO_COMBO_COSTO}. Si tu pedido califica pero pesa más de ${ENVIO_KG_POR_GUIA} kg y va en varios paquetes, el primero va gratis y los demás cuestan $${ENVIO_COSTO_GUIA} cada uno. El total exacto lo ves en tu carrito antes de pedir.`,
   },
   {
     pregunta: '¿Cuánto tarda en llegar mi pedido?',

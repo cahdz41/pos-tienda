@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cldUrl } from '@/lib/cloudinary'
-import { ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_GRATIS_PIEZAS } from '@/lib/envioNacional'
 import type { ProductoNacional } from '@/lib/tsnApi'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import { ordenCategoria } from '@/lib/categoriasChocholand'
@@ -144,7 +144,7 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
                   </button>
                   <span aria-hidden="true" className="nx-lupa">🔍</span>
                   {p.participa_envio_gratis && <span className="nx-badge nx-badge-gratis">🚚 Participa en envío gratis</span>}
-                  {p.es_combo && <span className="nx-badge nx-badge-combo">🎁 Combo</span>}
+                  {p.categoria === 'Combos' && <span className="nx-badge nx-badge-combo">🎁 Combo · Envío ${ENVIO_COMBO_COSTO}</span>}
                   {p.pocas_piezas && <span className="nx-badge nx-badge-pocas">Pocas piezas</span>}
                 </div>
                 <div className="nx-card-info">

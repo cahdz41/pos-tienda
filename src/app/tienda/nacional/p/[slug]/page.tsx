@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { cache } from 'react'
 import { catalogoTsn, productoPublico, tsnConfigurado, type ProductoNacional } from '@/lib/tsnApi'
 import { cldUrl } from '@/lib/cloudinary'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
 import { idDeSlug, urlProductoNacional } from '@/lib/productoNacionalUrl'
 import { fmt } from '@/components/tienda/nacional/formato'
@@ -121,7 +121,7 @@ export default async function FichaNacional({ params }: Props) {
           <h1 className="nx-ficha-h1">{p.nombre}</h1>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' }}>
             {p.participa_envio_gratis && <span className="nx-badge nx-badge-gratis" style={{ position: 'static' }}>🚚 Participa en envío gratis</span>}
-            {p.es_combo && <span className="nx-badge nx-badge-combo" style={{ position: 'static' }}>🎁 Combo · eliges los sabores</span>}
+            {p.es_combo && <span className="nx-badge nx-badge-combo" style={{ position: 'static' }}>{p.categoria === 'Combos' ? `🎁 Combo · Envío $${ENVIO_COMBO_COSTO} · eliges los sabores` : '🎁 Eliges los sabores'}</span>}
             {p.pocas_piezas && <span className="nx-badge nx-badge-pocas" style={{ position: 'static' }}>Pocas piezas</span>}
           </div>
           <p className="nx-ficha-precio">{fmt(p.precio)}</p>
@@ -130,7 +130,7 @@ export default async function FichaNacional({ params }: Props) {
           <AgregarFicha producto={p} />
 
           <ul className="nx-ficha-lista">
-            <li><span aria-hidden="true">🚚</span><span><b>Envío a todo México:</b> ${ENVIO_COSTO_GUIA}, o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes. Llega en 3 a 8 días hábiles con número de guía.</span></li>
+            <li><span aria-hidden="true">🚚</span><span><b>Envío a todo México:</b> {p.categoria === 'Combos' ? <>solo ${ENVIO_COMBO_COSTO} por ser combo (en lugar de ${ENVIO_COSTO_GUIA}), o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes</> : <>${ENVIO_COSTO_GUIA}, o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes</>}. Llega en 3 a 8 días hábiles con número de guía.</span></li>
             <li><span aria-hidden="true">📍</span><span><b>Querétaro:</b> recógelo gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}. Listo en 2 días.</span></li>
             <li><span aria-hidden="true">💬</span><span>{process.env.MP_ACCESS_TOKEN ? <><b>Pago seguro:</b> en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp.</> : <><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</>}</span></li>
           </ul>

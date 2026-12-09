@@ -95,3 +95,41 @@ test('Querétaro recoger en tienda: siempre gratis', () => {
   assert.equal(c.faltan_para_gratis, 0)
   assert.equal(c.total, 749)
 })
+
+test('combo solo: la guía cuesta $100 en lugar de $169', () => {
+  const c = cotizarEnvio([linea({ cantidad: 1, peso_kg: 3, participa_envio_gratis: false, es_combo: true })])
+  assert.equal(c.envio_combo, true)
+  assert.equal(c.envio_gratis, false)
+  assert.equal(c.costo_envio, 100)
+  assert.equal(c.total, 749 + 100)
+})
+
+test('combo más otro producto: sigue siendo $100 el pedido completo', () => {
+  const c = cotizarEnvio([
+    linea({ cantidad: 1, peso_kg: 2, participa_envio_gratis: false, es_combo: true }),
+    linea({ cantidad: 1, peso_kg: 1 }),
+  ])
+  assert.equal(c.costo_envio, 100)
+})
+
+test('combo de más de 5 kg: primera guía $100 y las extra $169', () => {
+  const c = cotizarEnvio([linea({ cantidad: 1, peso_kg: 7, participa_envio_gratis: false, es_combo: true })])
+  assert.equal(c.guias, 2)
+  assert.equal(c.costo_envio, 100 + 169)
+})
+
+test('combo con 3 piezas participantes: el envío gratis gana', () => {
+  const c = cotizarEnvio([
+    linea({ cantidad: 1, peso_kg: 2, participa_envio_gratis: false, es_combo: true }),
+    linea({ cantidad: 3, peso_kg: 0.5 }),
+  ])
+  assert.equal(c.envio_gratis, true)
+  assert.equal(c.envio_combo, false)
+  assert.equal(c.costo_envio, 0)
+})
+
+test('combo en Querétaro: la entrega local no cambia', () => {
+  const c = cotizarEnvio([linea({ participa_envio_gratis: false, es_combo: true })], 'local_domicilio')
+  assert.equal(c.costo_envio, 80)
+  assert.equal(c.envio_combo, false)
+})

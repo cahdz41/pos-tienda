@@ -76,6 +76,7 @@ test('combos, fármacos y CBD', () => {
   assert.equal(cat('COMBO', 'PURE ISOLATE + 1 WHEY GOLD'), 'Combos')
   assert.equal(cat('PROTEINA AISLADA', 'X', { es_combo: true }), 'Combos')
   assert.equal(cat('FÁRMACO', 'NANO PHARMA. DECA'), 'Fármacos')
+  assert.equal(cat('COMBO', 'MESOFRANCE. GLUTEOLIFT PEPTONAS, 5 ML., (A partir de 10 AMPULAS)', { es_combo: true }), 'Fármacos')
   assert.equal(cat('CBD', "UNCLE PETE'S. PREMIUM CBD"), 'CBD y Delta 8')
   assert.equal(cat('DELTA 8', "UNCLE PETE'S. DELTA 8 GUMMIES"), 'CBD y Delta 8')
   assert.equal(cat('SALUD', 'GOMITAS CBD 25 MG', { restringido: true }), 'CBD y Delta 8')
@@ -97,7 +98,8 @@ test('conCategoriaChocholand solo cambia la categoría', () => {
 })
 
 test('orden fijo; las desconocidas al final', () => {
-  assert.equal(ordenCategoria('Proteína Suero de Leche'), 0)
+  assert.equal(ordenCategoria('Combos'), 0)
+  assert.equal(ordenCategoria('Proteína Suero de Leche'), 1)
   assert.equal(ordenCategoria('CBD y Delta 8'), 17)
   assert.equal(ordenCategoria('Otra'), 18)
 })

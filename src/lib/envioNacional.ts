@@ -5,8 +5,12 @@
 // - Envío gratis: 3 o más piezas que "participan" (dejan $150 o más de ganancia cada una),
 //   siempre que la ganancia del pedido pague todas las guías y aún deje la ganancia mínima.
 //   Si no alcanza, se cobran las guías extra ($169 c/u) y la primera sigue gratis.
+// - Pedido con combo: la primera guía cuesta $100 en lugar de $169 (las extra, $169 c/u).
+//   Decisión del dueño: $100 para todos los combos, aunque Chocholand ponga la diferencia.
 
 export const ENVIO_COSTO_GUIA = 169
+/** Primera guía de un pedido que lleva al menos un combo. */
+export const ENVIO_COMBO_COSTO = 100
 /** Lo que realmente cuesta la guía a Chocholand (5 kg). */
 export const ENVIO_COSTO_REAL_GUIA = 160
 export const ENVIO_KG_POR_GUIA = 5
@@ -35,6 +39,8 @@ export interface LineaCotizacion {
   precio_distribuidor: number
   peso_kg: number
   participa_envio_gratis: boolean
+  /** Combo de la categoría "Combos": baja la primera guía a $100. */
+  es_combo?: boolean
 }
 
 export interface CotizacionEnvio {
@@ -42,6 +48,8 @@ export interface CotizacionEnvio {
   subtotal: number
   peso_kg: number
   guias: number
+  /** Se aplicó la tarifa de combo ($100 la primera guía). */
+  envio_combo: boolean
   piezas_participantes: number
   /** Piezas que faltan para el envío gratis (0 si ya aplica). */
   faltan_para_gratis: number
@@ -75,6 +83,7 @@ export function cotizarEnvio(lineas: LineaCotizacion[], modo: ModoEntrega = 'paq
       subtotal: round(subtotal),
       peso_kg: round(peso),
       guias: 0,
+      envio_combo: false,
       piezas_participantes: participantes,
       faltan_para_gratis: modo === 'local_tienda' ? 0 : Math.max(0, ENVIO_GRATIS_PIEZAS - participantes),
       envio_gratis: subtotal > 0 && costo === 0,
@@ -104,11 +113,17 @@ export function cotizarEnvio(lineas: LineaCotizacion[], modo: ModoEntrega = 'paq
     costoEnvio = guias * ENVIO_COSTO_GUIA
   }
 
+  // Con combo, la primera guía cuesta $100 (solo si eso baja el costo; nunca lo sube).
+  const tarifaCombo = !gratis && guias > 0 && lineas.some(l => l.es_combo && l.cantidad > 0)
+    && ENVIO_COMBO_COSTO + (guias - 1) * ENVIO_COSTO_GUIA < costoEnvio
+  if (tarifaCombo) costoEnvio = ENVIO_COMBO_COSTO + (guias - 1) * ENVIO_COSTO_GUIA
+
   return {
     modo,
     subtotal: round(subtotal),
     peso_kg: round(peso),
     guias,
+    envio_combo: tarifaCombo,
     piezas_participantes: participantes,
     faltan_para_gratis: Math.max(0, ENVIO_GRATIS_PIEZAS - participantes),
     envio_gratis: gratis,

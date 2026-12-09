@@ -8,6 +8,7 @@ import ProductGrid from '@/components/tienda/ProductGrid'
 import { ProductGridSkeleton } from '@/components/tienda/ProductSkeleton'
 import StoreSearch from '@/components/tienda/StoreSearch'
 import { cldUrl } from '@/lib/cloudinary'
+import { ENVIO_COMBO_COSTO } from '@/lib/envioNacional'
 
 const LOGO_URL = 'https://res.cloudinary.com/dflnist9g/image/upload/v1776893327/303479618_567324658514485_3402746677447074430_n_dujqec.jpg'
 // La sección nacional solo se muestra cuando ya está configurada en el servidor.
@@ -57,6 +58,8 @@ const HERO_CSS = `
   .hero-cta-local:hover, .hero-cta-local:focus-visible { background: rgba(200,20,20,0.3); box-shadow: 0 0 22px rgba(200,20,20,0.4); }
   .hero-cta-nacional { background: rgba(22,163,74,0.16); border: 1px solid rgba(22,163,74,0.8); }
   .hero-cta-nacional:hover, .hero-cta-nacional:focus-visible { background: rgba(22,163,74,0.32); box-shadow: 0 0 22px rgba(22,163,74,0.4); }
+  .hero-cta-combos { grid-column: 1 / -1; background: rgba(234,88,12,0.2); border: 1px solid rgba(249,115,22,0.9); }
+  .hero-cta-combos:hover, .hero-cta-combos:focus-visible { background: rgba(234,88,12,0.38); box-shadow: 0 0 22px rgba(249,115,22,0.45); }
   @media (max-width: 640px) {
     .hero-ctas { --hero-cta-cols: 1; margin-top: 24px; gap: 10px; }
     .hero-cta { min-height: 60px; }
@@ -167,6 +170,12 @@ function Hero({ onShopClick }: { onShopClick: () => void }) {
               <Link href="/tienda/nacional" className="hero-cta hero-cta-nacional">
                 <span className="hero-cta-titulo">Catálogo para envíos nacionales →</span>
                 <span className="hero-cta-detalle">🚚 Te lo enviamos a todo México</span>
+              </Link>
+            )}
+            {ENVIO_NACIONAL && (
+              <Link href="/tienda/nacional/c/combos" className="hero-cta hero-cta-combos">
+                <span className="hero-cta-titulo">🔥 Combos con envío de ${ENVIO_COMBO_COSTO} →</span>
+                <span className="hero-cta-detalle">🎁 Dos o más productos en un solo precio · a todo México</span>
               </Link>
             )}
           </div>

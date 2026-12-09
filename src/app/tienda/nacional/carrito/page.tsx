@@ -9,7 +9,7 @@ import { useStoreAuth } from '@/contexts/StoreAuthContext'
 import { getStoreSupabase } from '@/lib/supabase-store'
 import { cldUrl } from '@/lib/cloudinary'
 import { camposRequeridos, ENVIO_VACIO, validarEnvio, type CampoEnvio, type DatosEnvio } from '@/lib/datosEnvio'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO, type ModoEntrega } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO, type ModoEntrega } from '@/lib/envioNacional'
 import { openWhatsApp } from '@/lib/whatsapp'
 import BotonPagoEnLinea from '@/components/tienda/nacional/BotonPagoEnLinea'
 
@@ -17,7 +17,7 @@ const WA_NUMBER = process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
 const fmt = (n: number) => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const OPCIONES_ENTREGA: { modo: ModoEntrega; titulo: string; detalle: string }[] = [
-  { modo: 'paqueteria', titulo: '📦 Paquetería a todo México', detalle: `$${ENVIO_COSTO_GUIA} · gratis con ${ENVIO_GRATIS_PIEZAS} participantes · llega en 3 a 8 días hábiles` },
+  { modo: 'paqueteria', titulo: '📦 Paquetería a todo México', detalle: `$${ENVIO_COSTO_GUIA} ($${ENVIO_COMBO_COSTO} con combo) · gratis con ${ENVIO_GRATIS_PIEZAS} participantes · llega en 3 a 8 días hábiles` },
   { modo: 'local_domicilio', titulo: '🏠 Querétaro: entrega a domicilio', detalle: `$${ENVIO_LOCAL_COSTO} · gratis con ${ENVIO_GRATIS_PIEZAS} participantes · en 2 días` },
   { modo: 'local_tienda', titulo: '🏪 Querétaro: recoger en tienda', detalle: 'Gratis · listo en 2 días' },
 ]
@@ -32,6 +32,7 @@ interface Cotizacion {
   subtotal: number
   costo_envio: number
   envio_gratis: boolean
+  envio_combo?: boolean
   faltan_para_gratis: number
   guias: number
   peso_kg: number
@@ -303,6 +304,12 @@ export default function CarritoNacionalPage() {
                     <span>{modo === 'local_tienda' ? 'Recoger en tienda' : 'Envío'}</span>
                     <span style={{ color: cotizacion.envio_gratis ? '#15803D' : undefined }}>{cotizacion.envio_gratis ? 'GRATIS' : fmt(cotizacion.costo_envio)}</span>
                   </p>
+                  {cotizacion.envio_combo && (
+                    <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#C2410C', fontWeight: 600 }}>
+                      🎁 Tarifa de combo: envío de ${ENVIO_COMBO_COSTO} en lugar de ${ENVIO_COSTO_GUIA}
+                      {cotizacion.guias > 1 ? ` (el primer paquete; los otros ${cotizacion.guias - 1}, $${ENVIO_COSTO_GUIA} c/u)` : ''}.
+                    </p>
+                  )}
                   {!cotizacion.envio_gratis && cotizacion.faltan_para_gratis > 0 && (
                     <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#B45309' }}>
                       Agrega {cotizacion.faltan_para_gratis} producto{cotizacion.faltan_para_gratis === 1 ? '' : 's'} con 🚚 para envío gratis

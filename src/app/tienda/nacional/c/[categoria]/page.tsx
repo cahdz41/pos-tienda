@@ -5,7 +5,7 @@ import { cache } from 'react'
 import { catalogoTsn, productoPublico, tsnConfigurado } from '@/lib/tsnApi'
 import { categoriaPorSlug, categoriasDe, urlCategoriaNacional } from '@/lib/categoriasNacional'
 import { categoriaDeSlugViejo } from '@/lib/categoriasChocholand'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
@@ -100,8 +100,11 @@ export default async function CategoriaNacional({ params }: Props) {
           <h1 className="nx-h1">{nombre}</h1>
           <p className="nx-lead">
             {productos.length} productos de {nombre.toLowerCase()}{marcas.length ? <> de marcas como <strong>{marcas.join(', ')}</strong></> : null},
-            directo a tu domicilio. <strong>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos participantes; si no,
-            el envío cuesta ${ENVIO_COSTO_GUIA}. En Querétaro recoges gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}.
+            directo a tu domicilio.{' '}
+            {nombre === 'Combos'
+              ? <><strong>Envío de solo ${ENVIO_COMBO_COSTO}</strong> a todo México (en lugar de ${ENVIO_COSTO_GUIA}); tú eliges los sabores.</>
+              : <><strong>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos participantes; si no, el envío cuesta ${ENVIO_COSTO_GUIA}.</>}
+            {' '}En Querétaro recoges gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}.
           </p>
           <CategoriasNav categorias={categorias} actual={nombre} />
           <SellosConfianza />

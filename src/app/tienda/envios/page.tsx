@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_GUIA, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_GUIA, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 
 
 export const metadata: Metadata = {
@@ -19,6 +19,10 @@ const TARIFAS: { titulo: string; texto: string }[] = [
   {
     titulo: '🚚 Promoción de envío gratis',
     texto: `Agrega ${ENVIO_GRATIS_PIEZAS} o más productos con la etiqueta «Participa en envío gratis» al mismo pedido y el envío es gratis. Cuentan las piezas: por ejemplo, ${ENVIO_GRATIS_PIEZAS} piezas del mismo producto participante también aplican. Si tu pedido lleva menos de ${ENVIO_GRATIS_PIEZAS} productos con la etiqueta, se cobra la tarifa estándar.`,
+  },
+  {
+    titulo: `🎁 Combos: envío de $${ENVIO_COMBO_COSTO}`,
+    texto: `Si tu pedido lleva al menos un producto de la categoría «Combos», el envío cuesta $${ENVIO_COMBO_COSTO} MXN en lugar de $${ENVIO_COSTO_GUIA}, aunque agregues otros productos. Si además juntas ${ENVIO_GRATIS_PIEZAS} productos participantes, el envío es gratis. Si el pedido pesa más de ${ENVIO_KG_POR_GUIA} kg, el primer paquete cuesta $${ENVIO_COMBO_COSTO} y los demás $${ENVIO_COSTO_GUIA} cada uno.`,
   },
   {
     titulo: `⚖️ Pedidos de más de ${ENVIO_KG_POR_GUIA} kg con envío gratis`,

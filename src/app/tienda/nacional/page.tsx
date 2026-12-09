@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { catalogoTsn, productoPublico, tsnConfigurado, type ProductoNacional } from '@/lib/tsnApi'
-import { ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
+import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_LOCAL_COSTO } from '@/lib/envioNacional'
 import { SITE_URL } from '@/lib/site'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import NationalCatalog from '@/components/tienda/nacional/NationalCatalog'
+import FranjaCombos from '@/components/tienda/nacional/FranjaCombos'
 import CategoriasNav from '@/components/tienda/nacional/CategoriasNav'
 import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { categoriasDe } from '@/lib/categoriasNacional'
@@ -84,7 +85,8 @@ export default async function NacionalPage() {
           <h1 className="nx-h1">Suplementos con envío a todo México</h1>
           <p className="nx-lead">
             {cuantos} directo a tu domicilio. <strong>Envío gratis</strong> llevando {ENVIO_GRATIS_PIEZAS} productos con la
-            etiqueta «Participa en envío gratis»; si no, el envío cuesta ${ENVIO_COSTO_GUIA}. Llega en 3 a 8 días hábiles.
+            etiqueta «Participa en envío gratis»; si no, el envío cuesta ${ENVIO_COSTO_GUIA}. <strong>Combos con envío de ${ENVIO_COMBO_COSTO}.</strong>
+            Llega en 3 a 8 días hábiles.
           </p>
           <CategoriasNav categorias={categoriasDe(productos)} />
           <SellosConfianza />
@@ -102,7 +104,10 @@ export default async function NacionalPage() {
             {error}
           </div>
         ) : (
-          <NationalCatalog productos={productos} />
+          <>
+            <FranjaCombos productos={productos} />
+            <NationalCatalog productos={productos} />
+          </>
         )}
 
         <ComoComprar />

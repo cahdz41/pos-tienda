@@ -51,7 +51,7 @@ export const ESTILOS_NACIONAL = `
 .nx-inicial { font-family: var(--font-barlow-condensed, system-ui); font-weight: 800; font-size: 64px; color: #E7E4DD; }
 .nx-badge { position: absolute; border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 700; line-height: 1.3; pointer-events: none; }
 .nx-badge-gratis { top: 8px; left: 8px; right: 44px; width: fit-content; background: #ECFDF3; color: #15803D; border: 1px solid #BBF7D0; }
-.nx-badge-combo { bottom: 8px; right: 8px; background: #141414; color: #FFFFFF; }
+.nx-badge-combo { bottom: 8px; right: 8px; background: #EA580C; color: #FFFFFF; }
 .nx-badge-pocas { bottom: 8px; left: 8px; background: #FFF7E6; color: #B45309; border: 1px solid #FCD9A5; }
 .nx-lupa { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); border: 1px solid #E7E5E0; display: flex; align-items: center; justify-content: center; font-size: 12px; pointer-events: none; }
 .nx-card-info { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
@@ -125,5 +125,23 @@ export const ESTILOS_NACIONAL = `
 .nx-ficha-precio { font-size: 32px; font-weight: 800; margin: 16px 0 4px; color: #111111; }
 .nx-ficha-lista { list-style: none; padding: 0; margin: 20px 0 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #4A4A4A; line-height: 1.5; }
 .nx-ficha-lista li { display: flex; gap: 10px; }
+
+.nx-combos { margin: 0 0 28px; padding: 18px 0 6px; border-bottom: 1px solid #F2F0EB; }
+.nx-combos-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.nx-combos-h2 { font-size: 22px; font-weight: 800; margin: 0; color: #141414; }
+.nx-combos-sub { font-size: 13.5px; color: #6B6B6B; margin: 4px 0 0; }
+.nx-combos-todos { font-size: 14px; font-weight: 700; color: #C2410C; text-decoration: none; white-space: nowrap; }
+.nx-combos-todos:hover { text-decoration: underline; }
+.nx-combos-fila { list-style: none; margin: 0; padding: 4px 2px 14px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.nx-combo { flex: 0 0 168px; scroll-snap-align: start; }
+@media (min-width: 640px) { .nx-combo { flex-basis: 200px; } }
+.nx-combo-link { display: flex; flex-direction: column; gap: 5px; height: 100%; padding: 0 0 10px; background: #FFFFFF; border: 2px solid #FDBA74; border-radius: 16px; overflow: hidden; text-decoration: none; color: inherit; transition: box-shadow 0.2s, transform 0.2s; box-sizing: border-box; }
+.nx-combo-link:hover, .nx-combo-link:focus-visible { box-shadow: 0 8px 22px rgba(194, 65, 12, 0.18); transform: translateY(-2px); }
+.nx-combo-link > .nx-marca, .nx-combo-nombre, .nx-combo-precio { padding: 0 10px; }
+.nx-combo-foto { position: relative; aspect-ratio: 1 / 1; display: block; border-bottom: 1px solid #F2F0EB; }
+.nx-combo-foto img { width: 100%; height: 100%; object-fit: contain; padding: 8px; box-sizing: border-box; }
+.nx-combo-envio { position: absolute; top: 8px; left: 8px; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 800; background: #EA580C; color: #FFFFFF; }
+.nx-combo-nombre { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: #1A1A1A; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nx-combo-precio { margin-top: auto; font-size: 17px; font-weight: 800; color: #111111; }
 .nx-ficha-lista b { color: #141414; }
 `

@@ -5,8 +5,9 @@
 
 import { slugProducto } from './productoNacionalUrl.ts'
 
-/** En este orden se muestran en la tienda. */
+/** En este orden se muestran en la tienda (Combos primero: son los que más se promueven). */
 export const CATEGORIAS_CHOCHOLAND = [
+  'Combos',
   'Proteína Suero de Leche',
   'Proteína Aislada o Hidrolizada',
   'Proteína Mezcla',
@@ -22,7 +23,6 @@ export const CATEGORIAS_CHOCHOLAND = [
   'Shakers y Accesorios',
   'Ropa Deportiva',
   'Snacks y Bebidas',
-  'Combos',
   'Fármacos',
   'CBD y Delta 8',
 ] as const
@@ -32,7 +32,7 @@ export type CategoriaChocholand = (typeof CATEGORIAS_CHOCHOLAND)[number]
 /** Si TSN manda una categoría que no conocemos, el producto cae aquí (nunca se pierde). */
 export const CATEGORIA_RESPALDO: CategoriaChocholand = 'Vitaminas y Salud'
 
-const [SUERO, AISLADA, MEZCLA, CARNE, PRE_STIM, PRE_NO, TERMO, CARNI, CREATINA, GLUTAMINA, AMINO, SALUD, ACCESORIOS, ROPA, SNACKS, COMBOS, FARMACOS, CBD] =
+const [COMBOS, SUERO, AISLADA, MEZCLA, CARNE, PRE_STIM, PRE_NO, TERMO, CARNI, CREATINA, GLUTAMINA, AMINO, SALUD, ACCESORIOS, ROPA, SNACKS, FARMACOS, CBD] =
   CATEGORIAS_CHOCHOLAND
 
 /** Categorías de TSN (escritas como slug) que van completas a una categoría de chocholand. */
@@ -84,6 +84,8 @@ const texto = (s: string | null | undefined) =>
 
 const ES_AISLADA = / (iso\w*|isolate|aislada|hidroliz\w*|hydroly\w*|clear) /
 const ES_PRE_SIN_ESTIMULANTE = / (stim free|non stim|glyco\w*|glycerol|pumptropic|pump n flow) /
+// Ampolletas y peptonas (aplicación estética): van con los fármacos aunque TSN las marque como combo.
+const ES_AMPOLLETA = / (\w*peptona\w*|ampul\w*|ampolleta\w*|mesoterapia) /
 const ES_CARNITINA_O_CLA = / (\w*carnit\w*|carnigen|carnicut|cla) /
 
 export interface ProductoParaCategoria {
@@ -98,6 +100,7 @@ export function categoriaChocholand(p: ProductoParaCategoria): CategoriaChochola
   const c = slugProducto(p.categoria ?? '')
   const n = texto(p.nombre)
 
+  if (ES_AMPOLLETA.test(n)) return FARMACOS
   if (p.es_combo) return COMBOS
   if (POR_CATEGORIA_TSN[c] === COMBOS || POR_CATEGORIA_TSN[c] === FARMACOS || POR_CATEGORIA_TSN[c] === CBD) return POR_CATEGORIA_TSN[c]
   // Restringidos sin categoría clara: CBD / Delta 8 por su nombre; lo demás, fármaco.

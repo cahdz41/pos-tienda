@@ -119,6 +119,8 @@ export async function validarCarrito(pedidas: LineaPedida[], enVivo: boolean, mo
     precio_distribuidor: l.precio_distribuidor,
     peso_kg: l.peso_kg,
     participa_envio_gratis: l.participa_envio_gratis,
+    // Solo los combos de la categoría "Combos" (no lotes de ampolletas que TSN marca como combo).
+    es_combo: !!l.es_combo && productos.get(l.tsn_product_id)?.categoria === 'Combos',
   })), modo)
   return { ok: true, lineas, cotizacion }
 }
@@ -157,6 +159,7 @@ export function cotizacionPublica(c: CotizacionEnvio) {
     subtotal: c.subtotal,
     costo_envio: c.costo_envio,
     envio_gratis: c.envio_gratis,
+    envio_combo: c.envio_combo,
     faltan_para_gratis: c.faltan_para_gratis,
     guias: c.guias,
     peso_kg: c.peso_kg,

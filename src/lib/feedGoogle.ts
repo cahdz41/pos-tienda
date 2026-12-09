@@ -25,7 +25,7 @@ export interface ProductoFeed {
 const PROHIBIDAS = /\b(cbd|thc|delta[\s-]?8|delta[\s-]?9|cannabi\w*|hemp|kratom|sarms?|clenbuterol|esteroide\w*)\b/i
 // Suplementos que Google no aprueba ("Atención sanitaria y medicamentos: suplementos no aprobados").
 // Se siguen vendiendo en la tienda; solo no van a Google Shopping.
-const NO_APROBADOS_GOOGLE = /\b(melaton\w*|dhea|yohimb\w*|efedr\w*|ephedr\w*|hcg|dmaa|dmha|phenibut|fenibut|synephrine|sinefrina|tesofensin\w*)\b/i
+const NO_APROBADOS_GOOGLE = /\b(melaton\w*|dhea|yohimb\w*|efedr\w*|ephedr\w*|hcg|dmaa|dmha|phenibut|fenibut|synephrine|sinefrina|tesofensin\w*|peptona\w*|ampul\w*|ampolleta\w*|mesoterapia)\b/i
 
 export function entraEnFeed(p: ProductoFeed): boolean {
   return !p.restringido
