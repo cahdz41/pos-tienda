@@ -2,6 +2,8 @@ import 'server-only'
 
 import type { PedidoTsnFlujo } from './flujoTsn'
 import { conCategoriaChocholand } from './categoriasChocholand'
+import { aplicarPreciosPropios, conPrecioPropio } from './preciosTsn'
+import { createAdminClient } from './supabase-admin'
 
 // Cliente de la API de socios de TSN (catálogo de envío nacional / dropshipping).
 // La llave (TSN_API_KEY) solo vive en el servidor: el precio de distribuidor nunca
@@ -112,6 +114,28 @@ async function llamar<T>(ruta: string, init: RequestInit & { next?: { revalidate
  * La categoría ya viene cambiada a las 18 de chocholand (ver categoriasChocholand.ts).
  */
 export async function catalogoTsn(): Promise<TsnProducto[]> {
+  const [productos, precios] = await Promise.all([catalogoTsnCrudo(), preciosPropios()])
+  return aplicarPreciosPropios(productos, precios)
+}
+
+/**
+ * Precios propios del dueño (Config. Tienda → Precios TSN). Se leen siempre al momento
+ * (tabla pequeña). Si algo falla (p. ej. falta correr sql/precios_tsn.sql), regresa
+ * vacío y se usan los precios de TSN: nunca rompe el catálogo.
+ */
+export async function preciosPropios(): Promise<Map<string, number>> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (createAdminClient() as any).from('tsn_precios').select('tsn_product_id, precio')
+    if (error || !data) return new Map()
+    return new Map((data as { tsn_product_id: string; precio: number }[]).map(r => [r.tsn_product_id, Number(r.precio)]))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Catálogo sin agotados y SIN precios propios (los de TSN): para el panel de precios. */
+export async function catalogoTsnCrudo(): Promise<TsnProducto[]> {
   const productos: TsnProducto[] = []
   for (let pagina = 1; pagina <= 20; pagina++) {
     const data = await llamar<{ paginas: number; productos: TsnProducto[] }>(
@@ -143,6 +167,12 @@ export async function catalogoTsnConAgotados(): Promise<TsnProducto[]> {
 
 /** Un producto al momento (sin caché): para validar precios y stock antes de guardar un pedido. */
 export async function productoTsn(id: string): Promise<TsnProducto | null> {
+  const [producto, precios] = await Promise.all([productoTsnCrudo(id), preciosPropios()])
+  return producto && conPrecioPropio(producto, precios.get(producto.id))
+}
+
+/** Un producto al momento con el precio de TSN (sin precio propio). */
+export async function productoTsnCrudo(id: string): Promise<TsnProducto | null> {
   try {
     const data = await llamar<{ producto: TsnProducto }>(`/catalogo/${encodeURIComponent(id)}`, { cache: 'no-store' })
     return conCategoriaChocholand(data.producto)

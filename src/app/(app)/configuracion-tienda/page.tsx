@@ -11,12 +11,14 @@ import TabFichasProductos from './TabFichasProductos'
 import TabRedesSociales from './TabRedesSociales'
 import TabPedidosNacionales from './TabPedidosNacionales'
 import TabFotosTsn from './TabFotosTsn'
+import TabPreciosTsn from './TabPreciosTsn'
 
-type Tab = 'ofertas' | 'paquetes' | 'generador' | 'fichas' | 'fotos-tsn' | 'redes-sociales' | 'nacionales'
+type Tab = 'ofertas' | 'paquetes' | 'generador' | 'fichas' | 'fotos-tsn' | 'precios-tsn' | 'redes-sociales' | 'nacionales'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'fichas',          label: 'Fichas de Productos', icon: 'FP' },
   { id: 'fotos-tsn',       label: 'Fotos TSN',           icon: '📸' },
+  { id: 'precios-tsn',     label: 'Precios TSN',         icon: '💲' },
   { id: 'ofertas',         label: 'Ofertas del Mes',     icon: '🔥' },
   { id: 'paquetes',        label: 'Paquetes en Oferta',  icon: '🎁' },
   { id: 'generador',       label: 'Generador',           icon: '🎨' },
@@ -131,6 +133,9 @@ export default function ConfigTiendaPage() {
         )}
         {tab === 'fotos-tsn' && (
           <TabFotosTsn />
+        )}
+        {tab === 'precios-tsn' && (
+          <TabPreciosTsn />
         )}
         {tab === 'nacionales' && (
           <TabPedidosNacionales />
