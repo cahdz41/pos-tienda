@@ -6,6 +6,23 @@ import { useStoreCart } from '@/contexts/StoreCartContext'
 import type { StoreCartItem } from '@/contexts/StoreCartContext'
 import { useStoreAuth } from '@/contexts/StoreAuthContext'
 import { openWhatsApp } from '@/lib/whatsapp'
+import { medir, medirCompraUnaVez, type ArticuloMedido } from '@/lib/medicion'
+
+// Lo que se manda a Analytics/Meta: un renglón por producto (los paquetes cuentan como uno).
+function articulosMedidos(items: StoreCartItem[]): ArticuloMedido[] {
+  const fuera: ArticuloMedido[] = []
+  const paquetes = new Map<number, ArticuloMedido>()
+  for (const i of items) {
+    if (i.packageId) {
+      const p = paquetes.get(i.packageId) ?? { id: `paquete-${i.packageId}`, nombre: i.packageName ?? 'Paquete', precio: 0, cantidad: 1, categoria: 'Paquetes' }
+      p.precio += i.price * i.quantity
+      paquetes.set(i.packageId, p)
+    } else {
+      fuera.push({ id: i.productId, nombre: i.flavor ? `${i.productName} - ${i.flavor}` : i.productName, precio: i.price, cantidad: i.quantity })
+    }
+  }
+  return [...fuera, ...paquetes.values()]
+}
 
 const WA_NUMBER = process.env.NEXT_PUBLIC_STORE_WHATSAPP ?? ''
 
@@ -97,6 +114,7 @@ export default function CarritoPage() {
   }
 
   function openModal() {
+    medir('begin_checkout', articulosMedidos(items), { valor: total })
     setShowModal(true)
     setError(null)
     setForOther(false)
@@ -155,6 +173,8 @@ export default function CarritoPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al procesar el pedido')
 
+      // Pedido de la tienda local: se paga al recoger o al entregar, así que lo contamos como compra al hacerlo.
+      if (data.order_id) medirCompraUnaVez(`L-${data.order_id}`, articulosMedidos(items), total)
       clearCart()
       setShowModal(false)
       const message = buildWhatsAppMessage(name.trim(), phone.trim(), notes, items, total)

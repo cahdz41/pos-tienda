@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { medir } from '@/lib/medicion'
 
 export interface StoreCartItem {
   variantId: string
@@ -64,6 +65,7 @@ export function StoreCartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, { ...newItem, quantity: 1 }]
     })
+    medir('add_to_cart', [{ id: newItem.productId, nombre: newItem.productName, precio: newItem.price, cantidad: 1 }])
     setIsOpen(true)
   }, [])
 
@@ -104,6 +106,7 @@ export function StoreCartProvider({ children }: { children: React.ReactNode }) {
 
       return [...cleaned, ...pricedItems]
     })
+    medir('add_to_cart', [{ id: `paquete-${packageId}`, nombre: packageName, precio: packagePrice, cantidad: 1, categoria: 'Paquetes' }])
     setIsOpen(true)
   }, [])
 

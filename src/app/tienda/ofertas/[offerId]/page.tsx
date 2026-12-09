@@ -7,6 +7,7 @@ import type { StoreVariant } from '@/types'
 import type { Metadata } from 'next'
 import ProductEnrichedContent from '@/components/tienda/ProductEnrichedContent'
 import ProductAnalytics from '@/components/tienda/ProductAnalytics'
+import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 import type { StoreProductContent } from '@/lib/storeProductContent'
 import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel'
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
@@ -279,6 +280,7 @@ export default async function OfertaPage({ params }: Props) {
         category={productCategory}
       />
       {hasRealVariants && <ProductAnalytics productId={productId} entryPoint="offer" />}
+      <MedirEvento tipo="view_item" articulos={[{ id: productId, nombre: productName, precio: Number(offer.precio_oferta), cantidad: 1, categoria: productCategory }]} />
     </main>
   )
 }

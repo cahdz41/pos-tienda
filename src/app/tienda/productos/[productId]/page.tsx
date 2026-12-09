@@ -7,6 +7,7 @@ import type { StoreVariant } from '@/types'
 import type { Metadata } from 'next'
 import ProductEnrichedContent from '@/components/tienda/ProductEnrichedContent'
 import ProductAnalytics from '@/components/tienda/ProductAnalytics'
+import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 import type { StoreProductContent } from '@/lib/storeProductContent'
 import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel'
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
@@ -205,6 +206,7 @@ export default async function ProductoPage({ params }: Props) {
         category={product.category}
       />
       <ProductAnalytics productId={product.id} entryPoint="direct" />
+      <MedirEvento tipo="view_item" articulos={[{ id: product.id, nombre: product.name, precio: Math.min(...variants.map(v => Number(v.sale_price))), cantidad: 1, categoria: product.category }]} />
     </main>
   )
 }
