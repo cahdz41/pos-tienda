@@ -16,6 +16,9 @@ import { Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/
 // Ficha de un producto del catálogo nacional. Sale del mismo catálogo en caché (15 min),
 // así que no hace llamadas extra a TSN por cada producto.
 export const revalidate = 900
+// Sin esto Next arma la ficha en cada visita (lento). Lista vacía = se arma la primera
+// vez que alguien la abre y se guarda 15 minutos.
+export async function generateStaticParams() { return [] }
 
 type Props = { params: Promise<{ slug: string }> }
 

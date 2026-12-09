@@ -20,7 +20,31 @@ const letraDe = (nombre: string) => {
   return c >= 'A' && c <= 'Z' ? c : '#'
 }
 
-export default function NationalCatalog({ productos }: { productos: ProductoNacional[] }) {
+/**
+ * `completo` = false: llegaron solo los primeros productos en el HTML (para que la página
+ * cargue rápido) y el resto se pide a /api/store/nacional/productos al abrir.
+ * `total` y `categoriasTodas` vienen del servidor para mostrarlos bien desde el inicio.
+ */
+export default function NationalCatalog({ productos: iniciales, completo = true, total, categoriasTodas }: {
+  productos: ProductoNacional[]
+  completo?: boolean
+  total?: number
+  categoriasTodas?: string[]
+}) {
+  const [todos, setTodos] = useState<ProductoNacional[] | null>(completo ? iniciales : null)
+  const productos = todos ?? iniciales
+  const cargandoResto = !todos
+
+  useEffect(() => {
+    if (completo) return
+    let vivo = true
+    fetch('/api/store/nacional/productos')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => { if (vivo && Array.isArray(data?.productos) && data.productos.length) setTodos(data.productos) })
+      .catch(() => { /* se queda con los primeros; la página sigue funcionando */ })
+    return () => { vivo = false }
+  }, [completo])
+
   const cart = useNationalCart()
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState('')
@@ -34,9 +58,9 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
   const inicioRef = useRef<HTMLDivElement>(null)
 
   const categorias = useMemo(
-    () => Array.from(new Set(productos.flatMap(p => p.categoria ? [p.categoria] : [])))
+    () => Array.from(new Set([...(categoriasTodas ?? []), ...productos.flatMap(p => p.categoria ? [p.categoria] : [])]))
       .sort((a, b) => ordenCategoria(a) - ordenCategoria(b) || a.localeCompare(b, 'es')),
-    [productos],
+    [productos, categoriasTodas],
   )
 
   // Todo menos la letra: así la barra solo apaga letras que no tienen productos con los demás filtros.
@@ -122,7 +146,9 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
       </div>
 
       <p className="nx-conteo">
-        {filtrados.length} producto{filtrados.length === 1 ? '' : 's'}{letra ? ` con la letra ${letra}` : ''}
+        {cargandoResto
+          ? <>{total ?? filtrados.length} productos · <span style={{ color: '#8A8A8A' }}>cargando el catálogo completo…</span></>
+          : <>{filtrados.length} producto{filtrados.length === 1 ? '' : 's'}{letra ? ` con la letra ${letra}` : ''}</>}
       </p>
 
       {visibles.length === 0 ? (
@@ -149,7 +175,7 @@ export default function NationalCatalog({ productos }: { productos: ProductoNaci
                 </div>
                 <div className="nx-card-info">
                   {p.marca && <span className="nx-marca">{p.marca}</span>}
-                  <h2 className="nx-nombre"><Link href={urlProductoNacional(p)}>{p.nombre}</Link></h2>
+                  <h2 className="nx-nombre"><Link href={urlProductoNacional(p)} prefetch={false}>{p.nombre}</Link></h2>
                   <p className="nx-precio">{fmt(p.precio)}</p>
                   <BotonAgregar producto={p} cantidad={cantidad} onClick={() => agregar(p)} />
                 </div>

@@ -15,6 +15,9 @@ import { ComoComprar, Contacto, JsonLd, SellosConfianza } from '@/components/tie
 
 // Una página por categoría del catálogo nacional (mismo catálogo en caché de 15 min).
 export const revalidate = 900
+// Sin esto Next arma la página en cada visita (lento). Lista vacía = se arma la primera
+// vez que alguien la abre y se guarda 15 minutos, como la página principal.
+export async function generateStaticParams() { return [] }
 
 type Props = { params: Promise<{ categoria: string }> }
 

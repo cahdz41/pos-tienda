@@ -146,6 +146,7 @@ export async function POST(request: NextRequest) {
     // Que el catálogo, las fichas y el feed de Google muestren el precio nuevo ya.
     revalidatePath('/tienda/nacional', 'layout')
     revalidatePath('/feeds/google-shopping.xml')
+    revalidatePath('/api/store/nacional/productos')
     return NextResponse.json({ ok: true, guardados: filas.length, quitados: quitar.length })
   } catch (error) {
     console.error('Error en POST /api/store/precios-tsn:', error)

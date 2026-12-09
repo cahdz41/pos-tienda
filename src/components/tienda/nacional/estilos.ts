@@ -132,8 +132,15 @@ export const ESTILOS_NACIONAL = `
 .nx-combos-sub { font-size: 13.5px; color: #6B6B6B; margin: 4px 0 0; }
 .nx-combos-todos { font-size: 14px; font-weight: 700; color: #C2410C; text-decoration: none; white-space: nowrap; }
 .nx-combos-todos:hover { text-decoration: underline; }
-.nx-combos-fila { list-style: none; margin: 0; padding: 4px 2px 14px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.nx-carrusel { position: relative; }
+.nx-combos-fila { list-style: none; margin: 0; padding: 4px 2px 12px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.nx-combos-fila::-webkit-scrollbar { display: none; }
 .nx-combo { flex: 0 0 168px; scroll-snap-align: start; }
+.nx-flecha { position: absolute; top: 38%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #FDBA74; background: rgba(255, 255, 255, 0.96); color: #C2410C; font-size: 30px; line-height: 1; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); display: flex; align-items: center; justify-content: center; padding: 0 0 4px; transition: opacity 0.15s, background 0.15s; }
+.nx-flecha:hover:not(:disabled) { background: #FFF7ED; }
+.nx-flecha:disabled { opacity: 0; pointer-events: none; }
+.nx-flecha-izq { left: -6px; }
+.nx-flecha-der { right: -6px; }
 @media (min-width: 640px) { .nx-combo { flex-basis: 200px; } }
 .nx-combo-link { display: flex; flex-direction: column; gap: 5px; height: 100%; padding: 0 0 10px; background: #FFFFFF; border: 2px solid #FDBA74; border-radius: 16px; overflow: hidden; text-decoration: none; color: inherit; transition: box-shadow 0.2s, transform 0.2s; box-sizing: border-box; }
 .nx-combo-link:hover, .nx-combo-link:focus-visible { box-shadow: 0 8px 22px rgba(194, 65, 12, 0.18); transform: translateY(-2px); }

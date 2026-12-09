@@ -4,6 +4,7 @@ import { ENVIO_COMBO_COSTO } from '@/lib/envioNacional'
 import { urlProductoNacional } from '@/lib/productoNacionalUrl'
 import type { ProductoNacional } from '@/lib/tsnApi'
 import { fmt } from '@/components/tienda/nacional/formato'
+import CarruselCombos from '@/components/tienda/nacional/CarruselCombos'
 
 /** Franja deslizable con los combos, arriba del catálogo: son lo que más se promueve. */
 export default function FranjaCombos({ productos }: { productos: ProductoNacional[] }) {
@@ -21,10 +22,11 @@ export default function FranjaCombos({ productos }: { productos: ProductoNaciona
         </div>
         <Link href="/tienda/nacional/c/combos" className="nx-combos-todos">Ver los {combos.length} combos →</Link>
       </div>
-      <ul className="nx-combos-fila">
+      <CarruselCombos>
         {combos.map(p => (
           <li key={p.id} className="nx-combo">
-            <Link href={urlProductoNacional(p)} className="nx-combo-link">
+            {/* Sin prefetch: si no, el navegador pide las 22 fichas al mostrar la franja. */}
+            <Link href={urlProductoNacional(p)} className="nx-combo-link" prefetch={false}>
               <span className="nx-combo-foto">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={cldUrl(p.foto_url!, { width: 320 })} alt={p.nombre} loading="lazy" decoding="async" />
@@ -36,7 +38,7 @@ export default function FranjaCombos({ productos }: { productos: ProductoNaciona
             </Link>
           </li>
         ))}
-      </ul>
+      </CarruselCombos>
     </section>
   )
 }

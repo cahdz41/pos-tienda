@@ -106,7 +106,13 @@ export default async function NacionalPage() {
         ) : (
           <>
             <FranjaCombos productos={productos} />
-            <NationalCatalog productos={productos} />
+            {/* Solo los primeros 24 van en el HTML (página ligera); el resto se carga después. */}
+            <NationalCatalog
+              productos={productos.slice(0, 24)}
+              completo={productos.length <= 24}
+              total={productos.length}
+              categoriasTodas={categoriasDe(productos).map(c => c.nombre)}
+            />
           </>
         )}
 
