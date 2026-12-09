@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { cldUrl } from '@/lib/cloudinary'
-import { GANANCIA_ENVIO_GRATIS, revisarPrecio } from '@/lib/preciosTsn'
+import { COMISION_MP_PCT, GANANCIA_ENVIO_GRATIS, TERCIO_ENVIO, gananciaNeta, revisarPrecio, type OpcionesNeta } from '@/lib/preciosTsn'
 
 // Config. Tienda → Precios TSN: cambia el precio al cliente de productos del catálogo
 // nacional. TSN siempre te cobra el precio de distribuidor. API: /api/store/precios-tsn
@@ -63,6 +63,21 @@ export default function TabPreciosTsn() {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [opciones, setOpciones] = useState<OpcionesNeta>({ comisionPct: COMISION_MP_PCT, tercioEnvio: true })
+
+  // Las opciones del cálculo se recuerdan en este navegador.
+  useEffect(() => {
+    try {
+      const guardadas = JSON.parse(localStorage.getItem('precios_tsn_opciones') ?? 'null')
+      if (guardadas && typeof guardadas.comisionPct === 'number') {
+        setOpciones({ comisionPct: guardadas.comisionPct, tercioEnvio: !!guardadas.tercioEnvio })
+      }
+    } catch { /* sin opciones guardadas */ }
+  }, [])
+  const cambiarOpciones = (o: OpcionesNeta) => {
+    setOpciones(o)
+    try { localStorage.setItem('precios_tsn_opciones', JSON.stringify(o)) } catch { /* nada */ }
+  }
 
   const cargar = useCallback(async () => {
     if (!accessToken) return
@@ -126,6 +141,23 @@ export default function TabPreciosTsn() {
           <button type="button" style={boton('#F0B429', vista === 'buscar')} onClick={() => { setVista('buscar'); setGrupos([]) }}>🔍 Buscar producto</button>
           <button type="button" style={boton('#F0B429', vista === 'cambiados')} onClick={() => { setVista('cambiados'); setGrupos([]) }}>📋 Mis precios cambiados</button>
         </div>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginTop: 12, padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)', fontSize: 13 }}>
+          <span style={{ fontWeight: 700 }}>Para calcular lo que te queda:</span>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            Comisión de Mercado Pago
+            <input
+              type="number" min={0} max={50} step="0.1" inputMode="decimal"
+              value={opciones.comisionPct}
+              onChange={e => cambiarOpciones({ ...opciones, comisionPct: Number(e.target.value) })}
+              style={{ ...entrada, width: 70 }}
+            />
+            %
+          </label>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+            <input type="checkbox" checked={opciones.tercioEnvio} onChange={e => cambiarOpciones({ ...opciones, tercioEnvio: e.target.checked })} />
+            Descontar ⅓ del envío ({fmt(TERCIO_ENVIO)}), por si junta envío gratis con otros 2 productos
+          </label>
+        </div>
         {vista === 'buscar' && (
           <input
             type="search"
@@ -159,12 +191,12 @@ export default function TabPreciosTsn() {
         </p>
       )}
 
-      {grupos.map(g => <TarjetaGrupo key={g.base} grupo={g} onGuardar={guardar} />)}
+      {grupos.map(g => <TarjetaGrupo key={g.base} grupo={g} opciones={opciones} onGuardar={guardar} />)}
     </div>
   )
 }
 
-function TarjetaGrupo({ grupo, onGuardar }: { grupo: Grupo; onGuardar: (c: { id: string; precio: number | null }[]) => Promise<boolean> }) {
+function TarjetaGrupo({ grupo, opciones, onGuardar }: { grupo: Grupo; opciones: OpcionesNeta; onGuardar: (c: { id: string; precio: number | null }[]) => Promise<boolean> }) {
   const [borradores, setBorradores] = useState<Record<string, string>>({})
   const [todos, setTodos] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -216,7 +248,7 @@ function TarjetaGrupo({ grupo, onGuardar }: { grupo: Grupo; onGuardar: (c: { id:
               <th style={{ padding: '6px 8px' }}>Le pagas a TSN</th>
               <th style={{ padding: '6px 8px' }}>Precio TSN</th>
               <th style={{ padding: '6px 8px' }}>Tu precio</th>
-              <th style={{ padding: '6px 8px' }}>Ganancia</th>
+              <th style={{ padding: '6px 8px' }}>Te queda</th>
               <th style={{ padding: '6px 8px' }}>Envío gratis</th>
               <th style={{ padding: '6px 8px' }} />
             </tr>
@@ -226,6 +258,7 @@ function TarjetaGrupo({ grupo, onGuardar }: { grupo: Grupo; onGuardar: (c: { id:
               const borrador = borradores[s.id]
               const precio = borrador !== undefined && borrador.trim() !== '' ? Number(borrador) : precioActual(s)
               const r = revisarPrecio(precio, s.distribuidor)
+              const n = gananciaNeta(precio, s.distribuidor, opciones)
               const editado = borrador !== undefined && borrador.trim() !== '' && precio !== precioActual(s)
               return (
                 <tr key={s.id} style={{ borderTop: '1px solid var(--border)', background: s.precio_propio_ignorado ? 'rgba(229,57,53,0.1)' : editado ? 'rgba(240,180,41,0.06)' : undefined }}>
@@ -254,8 +287,14 @@ function TarjetaGrupo({ grupo, onGuardar }: { grupo: Grupo; onGuardar: (c: { id:
                     {!r.ok && <div style={{ fontSize: 11, color: '#FF8A80', marginTop: 2 }}>{r.error}</div>}
                     {r.ok && r.aviso && <div style={{ fontSize: 11, color: '#F0B429', marginTop: 2 }}>⚠️ {r.aviso}</div>}
                   </td>
-                  <td style={{ padding: '8px', fontWeight: 700, color: r.ganancia > 0 ? '#81C784' : '#FF8A80' }}>
-                    {fmt(r.ganancia)} <span style={{ fontWeight: 400, color: '#999' }}>({r.margen}%)</span>
+                  <td style={{ padding: '8px' }}>
+                    <div style={{ fontWeight: 800, fontSize: 14, color: n.neta > 0 ? '#81C784' : '#FF8A80' }}>
+                      {fmt(n.neta)} <span style={{ fontWeight: 400, fontSize: 12, color: '#999' }}>({n.margen}%)</span>
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#999', marginTop: 2, whiteSpace: 'nowrap' }}>
+                      {fmt(precio)} − TSN {fmt(s.distribuidor)} − MP {fmt(n.comision)}{n.envio ? ` − envío ${fmt(n.envio)}` : ''}
+                    </div>
+                    {r.ok && n.neta <= 0 && <div style={{ fontSize: 11, color: '#FF8A80', marginTop: 2 }}>⚠️ Con comisión{n.envio ? ' y envío' : ''} pierdes dinero.</div>}
                   </td>
                   <td style={{ padding: '8px' }}>{r.participa_envio_gratis ? '🚚 Sí' : <span style={{ color: '#999' }}>No</span>}</td>
                   <td style={{ padding: '8px' }}>

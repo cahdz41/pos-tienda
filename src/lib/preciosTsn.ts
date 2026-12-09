@@ -7,6 +7,38 @@
 //    precio propio queda abajo, se ignora y vuelve el precio sugerido de TSN.
 //  - "Participa en envío gratis" se recalcula con el precio propio (ganancia ≥ $150).
 
+import { ENVIO_COSTO_REAL_GUIA, ENVIO_GRATIS_PIEZAS } from './envioNacional.ts'
+
+/** Comisión aproximada de Mercado Pago (el dueño la puede cambiar en el panel). */
+export const COMISION_MP_PCT = 5
+/** Parte de la guía que absorbe cada producto cuando 3 participantes juntan envío gratis. */
+export const TERCIO_ENVIO = Math.round((ENVIO_COSTO_REAL_GUIA / ENVIO_GRATIS_PIEZAS) * 100) / 100
+
+export interface OpcionesNeta {
+  /** Comisión de Mercado Pago en % del precio de venta. */
+  comisionPct: number
+  /** Descontar 1/3 de la guía ($160 / 3). */
+  tercioEnvio: boolean
+}
+
+export interface GananciaNeta {
+  comision: number
+  envio: number
+  /** Lo que realmente le queda al dueño. */
+  neta: number
+  /** Neta sobre el precio de venta, en %. */
+  margen: number
+}
+
+/** Lo que te queda: precio − distribuidor − comisión de Mercado Pago − (opcional) ⅓ del envío. */
+export function gananciaNeta(precio: number, distribuidor: number, o: OpcionesNeta): GananciaNeta {
+  const pct = Number.isFinite(o.comisionPct) ? Math.min(Math.max(o.comisionPct, 0), 50) : 0
+  const comision = round((precio * pct) / 100)
+  const envio = o.tercioEnvio ? TERCIO_ENVIO : 0
+  const neta = round(precio - distribuidor - comision - envio)
+  return { comision, envio, neta, margen: precio > 0 ? Math.round((neta / precio) * 1000) / 10 : 0 }
+}
+
 /** Igual que en TSN (lib/socios/apiCatalogo.ts): ganancia mínima para el envío gratis. */
 export const GANANCIA_ENVIO_GRATIS = 150
 /** Debajo de esta ganancia el panel avisa (pero deja guardar). */

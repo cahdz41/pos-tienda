@@ -55,3 +55,17 @@ test('revisar precio: error, aviso y envío gratis', () => {
   assert.equal(bien.margen, 33.3)
   assert.equal(bien.participa_envio_gratis, true)
 })
+
+test('ganancia neta: descuenta distribuidor, comisión de Mercado Pago y (opcional) un tercio del envío', async () => {
+  const { gananciaNeta, TERCIO_ENVIO } = await import('../src/lib/preciosTsn.ts')
+  assert.equal(TERCIO_ENVIO, 53.33)
+  const sin = gananciaNeta(1000, 700, { comisionPct: 5, tercioEnvio: false })
+  assert.equal(sin.comision, 50)
+  assert.equal(sin.neta, 250)
+  assert.equal(sin.margen, 25)
+  const con = gananciaNeta(1000, 700, { comisionPct: 5, tercioEnvio: true })
+  assert.equal(con.envio, 53.33)
+  assert.equal(con.neta, 196.67)
+  const pierde = gananciaNeta(720, 700, { comisionPct: 5, tercioEnvio: true })
+  assert.ok(pierde.neta < 0)
+})
