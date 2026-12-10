@@ -13,6 +13,7 @@ import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
 import { SITE_URL } from '@/lib/site'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 interface Props {
   params: Promise<{ productId: string }>
@@ -158,7 +159,7 @@ export default async function ProductoPage({ params }: Props) {
               textTransform: 'uppercase',
               letterSpacing: '0.12em',
             }}>
-              {product.category}
+              {categoriaVisible(product.category)}
             </p>
           )}
 
@@ -206,7 +207,7 @@ export default async function ProductoPage({ params }: Props) {
         category={product.category}
       />
       <ProductAnalytics productId={product.id} entryPoint="direct" />
-      <MedirEvento tipo="view_item" articulos={[{ id: product.id, nombre: product.name, precio: Math.min(...variants.map(v => Number(v.sale_price))), cantidad: 1, categoria: product.category }]} />
+      <MedirEvento tipo="view_item" articulos={[{ id: product.id, nombre: product.name, precio: Math.min(...variants.map(v => Number(v.sale_price))), cantidad: 1, categoria: categoriaVisible(product.category) ?? undefined }]} />
     </main>
   )
 }

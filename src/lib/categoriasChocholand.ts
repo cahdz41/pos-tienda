@@ -166,7 +166,7 @@ export function categoriaDeSlugViejo(slug: string): CategoriaChocholand | null {
 // dejan de mostrarse y de poder pedirse (catálogo, fichas, combos, pedidos, sitemap, feed).
 const CATEGORIAS_FUERA: readonly CategoriaChocholand[] = [FARMACOS, CBD]
 // Nombres que delatan un fármaco o CBD aunque TSN lo tenga en otra categoría.
-const NOMBRE_FUERA = / (cbd|thc|delta 8|delta 9|hemp|cannabi\w*|kratom|sarms?|hgh|somatrop\w*|ibutamoren|mk 677|cle[mn]?b[ua]ter\w*|esteroide\w*|anabolic\w*|anabolico\w*|testost\w*|testoenanth\w*|testopropio\w*|sustanon|dianabol|deca|nandro\w*|boldeno\w*|bolde|primobolan|masteron\w*|maste|trenbol\w*|trembol\w*|tritrembo|winstrol|estanozol\w*|stanozol\w*|oxandrol\w*|oxan drolone|oximethol\w*|oxymethol\w*|anadrol|turinabol|halotestin|proviron|endurabol|k blend|arimidex|anastroz\w*|aromasin|exemestan\w*|letroz\w*|tamoxif\w*|clomi\w*|hcg|tesofensin\w*|semaglut\w*|tirzepat\w*|ozempic|sildenaf\w*|tadalaf\w*) /
+const NOMBRE_FUERA = / (cbd|thc|delta 8|delta 9|hemp|cannabi\w*|kratom|yohimb\w*|sarms?|hgh|somatrop\w*|ibutamoren|mk 677|cle[mn]?b[ua]ter\w*|esteroide\w*|anabolic\w*|anabolico\w*|testost\w*|testoenanth\w*|testopropio\w*|sustanon|dianabol|deca|nandro\w*|boldeno\w*|bolde|primobolan|masteron\w*|maste|trenbol\w*|trembol\w*|tritrembo|winstrol|estanozol\w*|stanozol\w*|oxandrol\w*|oxan drolone|oximethol\w*|oxymethol\w*|anadrol|turinabol|halotestin|proviron|endurabol|k blend|arimidex|anastroz\w*|aromasin|exemestan\w*|letroz\w*|tamoxif\w*|clomi\w*|hcg|tesofensin\w*|semaglut\w*|tirzepat\w*|ozempic|sildenaf\w*|tadalaf\w*) /
 
 /** ¿Se puede mostrar y vender este producto en chocholand.cloud? (sin fármacos ni CBD/Delta 8) */
 export function permitidoEnTienda(p: ProductoParaCategoria): boolean {

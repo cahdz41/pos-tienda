@@ -138,3 +138,8 @@ test('permitidoEnTienda: fuera fármacos y CBD (Mercado Pago los prohíbe)', () 
   assert.equal(ok('Pre-entreno', 'AFTER DARK. VOID PRE-WORKOUT, 21 SERV.'), true)
   assert.equal(ok('Vitaminas', 'DECAFFEINATED GREEN TEA'), true)
 })
+
+test('yohimbina fuera de la tienda', () => {
+  assert.equal(permitidoEnTienda({ categoria: 'Termogenico', nombre: 'GOT7. YOHIMBINE + CAFFEINE, 100 CAPS.' }), false)
+  assert.equal(permitidoEnTienda({ categoria: 'Termogenico', nombre: 'PURE NUTRITION. YOHIMBINE HCL, 2.5 MG., 90 CAPS.' }), false)
+})

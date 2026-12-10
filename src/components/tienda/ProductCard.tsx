@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import type { StoreProduct, Offer } from '@/types'
 import { cldUrl } from '@/lib/cloudinary'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 interface Props {
   product: StoreProduct
@@ -134,7 +135,7 @@ export default function ProductCard({ product, offersByVariant }: Props) {
               textTransform: 'uppercase',
               backdropFilter: 'blur(8px)',
             }}>
-              {product.category}
+              {categoriaVisible(product.category)}
             </span>
           )}
 

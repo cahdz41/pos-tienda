@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import type { StoreProduct } from '@/types'
 import { cldUrl } from '@/lib/cloudinary'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 interface Props {
   products: StoreProduct[]
@@ -41,7 +42,7 @@ function levenshtein(a: string, b: string): number {
 function scoreProduct(product: StoreProduct, queryRaw: string): number {
   const query = normalize(queryRaw)
   const name = normalize(product.name)
-  const category = normalize(product.category || '')
+  const category = normalize(categoriaVisible(product.category) || '')
   if (!query || !name) return 0
 
   const qWords = query.split(' ').filter(w => w.length > 0)
@@ -503,7 +504,7 @@ export default function StoreSearch({ products }: Props) {
                             transition: 'color 0.12s',
                           }}
                         >
-                          <Highlight text={product.category} query={query} />
+                          <Highlight text={categoriaVisible(product.category) ?? ''} query={query} />
                         </span>
                       )}
                       <span
