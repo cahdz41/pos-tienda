@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { PedidoTsnFlujo } from './flujoTsn'
-import { conCategoriaChocholand } from './categoriasChocholand'
+import { conCategoriaChocholand, permitidoEnTienda } from './categoriasChocholand'
 import { aplicarPreciosPropios, conPrecioPropio } from './preciosTsn'
 import { createAdminClient } from './supabase-admin'
 
@@ -110,7 +110,7 @@ async function llamar<T>(ruta: string, init: RequestInit & { next?: { revalidate
 }
 
 /**
- * Catálogo completo (todas las páginas), sin agotados. Incluye CBD y fármacos.
+ * Catálogo completo (todas las páginas), sin agotados. SIN fármacos ni CBD/Delta 8.
  * La categoría ya viene cambiada a las 18 de chocholand (ver categoriasChocholand.ts).
  */
 export async function catalogoTsn(): Promise<TsnProducto[]> {
@@ -145,7 +145,8 @@ export async function catalogoTsnCrudo(): Promise<TsnProducto[]> {
     productos.push(...data.productos.map(conCategoriaChocholand))
     if (pagina >= data.paginas) break
   }
-  return productos
+  // Sin fármacos ni CBD/Delta 8: Mercado Pago los prohíbe (ver permitidoEnTienda).
+  return productos.filter(permitidoEnTienda)
 }
 
 /**
@@ -175,7 +176,8 @@ export async function productoTsn(id: string): Promise<TsnProducto | null> {
 export async function productoTsnCrudo(id: string): Promise<TsnProducto | null> {
   try {
     const data = await llamar<{ producto: TsnProducto }>(`/catalogo/${encodeURIComponent(id)}`, { cache: 'no-store' })
-    return conCategoriaChocholand(data.producto)
+    // Un fármaco o CBD no existe para la tienda: no se puede pedir ni ponerle precio.
+    return permitidoEnTienda(data.producto) ? conCategoriaChocholand(data.producto) : null
   } catch (error) {
     if (error instanceof TsnApiError && error.status === 404) return null
     throw error
@@ -188,10 +190,11 @@ export async function productoTsnCrudo(id: string): Promise<TsnProducto | null> 
  */
 export async function comboTsn(id: string, fresco = false): Promise<{ producto: TsnProducto; combo: TsnCombo } | null> {
   try {
-    return await llamar<{ producto: TsnProducto; combo: TsnCombo }>(
+    const data = await llamar<{ producto: TsnProducto; combo: TsnCombo }>(
       `/catalogo/${encodeURIComponent(id)}/combo`,
       fresco ? { cache: 'no-store' } : { next: { revalidate: 300, tags: ['tsn-catalogo'] } },
     )
+    return permitidoEnTienda(data.producto) ? data : null
   } catch (error) {
     if (error instanceof TsnApiError && (error.status === 404 || error.status === 400)) return null
     throw error

@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { catalogoTsnConAgotados, productoTsnCrudo, tsnConfigurado, type TsnProducto } from '@/lib/tsnApi'
 import { buscarEnTsn, prepararTsn } from '@/lib/enlaceTsn'
 import { baseYSabor, precioValido } from '@/lib/preciosTsn'
+import { permitidoEnTienda } from '@/lib/categoriasChocholand'
 
 // Config. Tienda → Precios TSN (solo el dueño). Cambia el precio al cliente de productos de
 // TSN. TSN no se entera: siempre cobra el precio de distribuidor.
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
   if (!tsnConfigurado()) return NextResponse.json({ error: 'El catálogo de TSN no está configurado en este servidor.' }, { status: 503 })
 
   try {
-    const [catalogo, propios] = await Promise.all([catalogoTsnConAgotados(), guardados()])
+    const [catalogo, propios] = await Promise.all([catalogoTsnConAgotados().then(l => l.filter(permitidoEnTienda)), guardados()])
     const params = request.nextUrl.searchParams
 
     if (params.get('cambiados')) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  CATEGORIAS_CHOCHOLAND, CATEGORIA_RESPALDO, categoriaChocholand, categoriaDeSlugViejo, conCategoriaChocholand, ordenCategoria,
+  CATEGORIAS_CHOCHOLAND, CATEGORIA_RESPALDO, categoriaChocholand, categoriaDeSlugViejo, conCategoriaChocholand, ordenCategoria, permitidoEnTienda,
 } from '../src/lib/categoriasChocholand.ts'
 
 const cat = (categoria, nombre = '', extra = {}) => categoriaChocholand({ categoria, nombre, ...extra })
@@ -115,4 +115,26 @@ test('ligas viejas de categoría mandan a la nueva', () => {
   assert.equal(categoriaDeSlugViejo('accesorio'), 'Shakers y Accesorios')
   assert.equal(categoriaDeSlugViejo('vitaminas'), 'Vitaminas y Salud')
   assert.equal(categoriaDeSlugViejo('no-existe-esto'), null)
+})
+
+test('permitidoEnTienda: fuera fármacos y CBD (Mercado Pago los prohíbe)', () => {
+  const ok = (categoria, nombre, extra = {}) => permitidoEnTienda({ categoria, nombre, ...extra })
+  // Fuera por categoría o por estar restringido
+  assert.equal(ok('Farmaco', 'NANO PHARMA. SUSTANON, 250 MG., 10 ML.'), false)
+  assert.equal(ok('CBD', 'ALGO, 30 ML.'), false)
+  assert.equal(ok('Vitaminas', 'CUALQUIER COSA', { restringido: true }), false)
+  assert.equal(ok('Combo', 'MESOFRANCE. GLUTEOLIFT PEPTONAS, 5 ML., 1 AMPULA', { es_combo: true }), false)
+  // Fuera por nombre aunque TSN lo tenga en otra categoría
+  assert.equal(ok('Vitaminas', 'BELKHA PHARMA. WINSTROL, 25 MG., 75 TABS.'), false)
+  assert.equal(ok('Aminoacido', 'KRONOS PHARMA. IBUTAMOREN 25 MG., 100 TABS.'), false)
+  assert.equal(ok('Vitaminas', 'RS SUPPS. RAW HGH, 60 CAPS.'), false)
+  assert.equal(ok('Termogenico', 'NANO PHARMA. CLEMBUTEROL, 40 MCG., 100 TABS.'), false)
+  assert.equal(ok('Vitaminas', 'GUMMIES CBD 300 MG'), false)
+  // Se quedan los suplementos normales
+  assert.equal(ok('Proteina', 'NANO PHARMA. NANO WHEY PERFORMANCE, 57 SERV., 4.4LB'), true)
+  assert.equal(ok('Creatina', 'GAT SPORT. CREATINA, 100 SERV., 500 GR.'), true)
+  assert.equal(ok('Combo', 'GAT SPORT. CREATINA, 100 SERV., 500 GR. (2 PIEZAS)', { es_combo: true }), true)
+  assert.equal(ok('Vitaminas', 'NUTRICOST. MELATONIN GUMMIES (SUPPORTS SLEEP), 3MG., 180 GUMMIES'), true)
+  assert.equal(ok('Pre-entreno', 'AFTER DARK. VOID PRE-WORKOUT, 21 SERV.'), true)
+  assert.equal(ok('Vitaminas', 'DECAFFEINATED GREEN TEA'), true)
 })
