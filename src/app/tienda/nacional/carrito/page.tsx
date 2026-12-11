@@ -43,6 +43,7 @@ interface PedidoCreado {
   folio: number
   token: string | null
   pago_en_linea: boolean
+  procesador?: 'stripe' | 'mercadopago' | null
   total: number
   lineas: { nombre: string; cantidad: number; precio: number; sabores?: string[] }[]
   cotizacion: Cotizacion
@@ -213,7 +214,7 @@ export default function CarritoNacionalPage() {
                 : 'Te lo llevamos a domicilio unos 2 días después de confirmar el pago.'}
           </p>
           {pedido.pago_en_linea && pedido.token && (
-            <div style={{ marginBottom: '14px' }}><BotonPagoEnLinea token={pedido.token} /></div>
+            <div style={{ marginBottom: '14px' }}><BotonPagoEnLinea token={pedido.token} procesador={pedido.procesador ?? 'stripe'} /></div>
           )}
           <button
             type="button"

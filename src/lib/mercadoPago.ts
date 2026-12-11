@@ -1,8 +1,7 @@
 import 'server-only'
-import { createAdminClient } from '@/lib/supabase-admin'
-import { sendBotAlert } from '@/lib/telegram'
 import { SITE_URL } from '@/lib/site'
-import { evaluarPago, type AvisoPago, type PagoMercadoPago, type PedidoParaPago } from '@/lib/pagoMercadoPago'
+import type { PagoMercadoPago } from '@/lib/pagoMercadoPago'
+import { aplicarPago } from '@/lib/pagoPedido'
 
 // Mercado Pago (Checkout Pro) para los pedidos nacionales.
 // La llave (MP_ACCESS_TOKEN) vive solo en el servidor: /var/www/pos-v2/.env.production.
@@ -10,6 +9,7 @@ import { evaluarPago, type AvisoPago, type PagoMercadoPago, type PedidoParaPago 
 const API = 'https://api.mercadopago.com'
 const token = () => process.env.MP_ACCESS_TOKEN?.trim() || ''
 
+/** Hay llave de Mercado Pago (aunque esté apagado: ver pagoEnLinea.ts). */
 export const mpConfigurado = () => token().length > 0
 
 export class MercadoPagoError extends Error {
@@ -75,46 +75,10 @@ export async function leerPago(id: string) {
   return llamar<PagoMercadoPago>(`/v1/payments/${encodeURIComponent(id)}`)
 }
 
-const COLUMNAS = 'id, folio, status, total, mp_payment_id, mp_status, customer_name'
-
-const MENSAJES: Record<Exclude<AvisoPago, null>, string> = {
-  pagado: '✅ Pagado con Mercado Pago. Revísalo en Configuración tienda → Pedidos nacionales y mándalo a TSN.',
-  monto_distinto: '❗ Llegó un pago aprobado que NO coincide con el total. No se marcó como pagado: revísalo en Mercado Pago.',
-  pagado_cancelado: '❗ Pagaron un pedido que estaba CANCELADO. Hay que devolver el dinero desde Mercado Pago o reactivarlo.',
-  pago_doble: '❗ Este pedido ya estaba pagado y llegó OTRO pago aprobado. Revisa en Mercado Pago y devuelve uno.',
-  reembolso: '❗ El pago se devolvió o el cliente lo desconoció (contracargo). Revisa antes de enviar.',
-}
-
 /**
  * Lee el pago en Mercado Pago (la única fuente confiable) y actualiza el pedido.
  * Se usa desde el aviso de Mercado Pago y desde la página de regreso.
  */
 export async function procesarPago(idPago: string) {
-  const pago = await leerPago(idPago)
-  const pedidoId = String(pago.external_reference ?? '')
-  if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return null
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createAdminClient() as any
-  const { data: pedido, error } = await supabase.from('store_national_orders').select(COLUMNAS).eq('id', pedidoId).maybeSingle()
-  if (error) throw error
-  if (!pedido) return null
-
-  const { cambios, aviso } = evaluarPago(pedido as PedidoParaPago, pago, new Date().toISOString())
-  if (cambios) {
-    let consulta = supabase.from('store_national_orders')
-      // Con aviso (pagado, pago doble…) se vuelve a prender la alerta roja del POS.
-      .update({ ...cambios, ...(aviso ? { owner_seen_at: null } : {}), updated_at: new Date().toISOString() })
-      .eq('id', pedido.id)
-    // Si dos avisos llegan juntos, solo uno pasa el pedido a "pagado" (y solo uno avisa).
-    if (cambios.status === 'paid') consulta = consulta.eq('status', 'pending_payment')
-    const { data: actualizado, error: updateError } = await consulta.select('id')
-    if (updateError) throw updateError
-    if (aviso && actualizado?.length) {
-      await sendBotAlert(`Pedido nacional *N-${pedido.folio}* (${pedido.customer_name}) · $${Number(pago.transaction_amount).toFixed(2)}\n${MENSAJES[aviso]}`)
-    }
-  } else if (aviso) {
-    await sendBotAlert(`Pedido nacional *N-${pedido.folio}* (${pedido.customer_name}) · $${Number(pago.transaction_amount).toFixed(2)}\n${MENSAJES[aviso]}`)
-  }
-  return { pedidoId: pedido.id as string, status: pago.status }
+  return aplicarPago(await leerPago(idPago), 'mercadopago')
 }

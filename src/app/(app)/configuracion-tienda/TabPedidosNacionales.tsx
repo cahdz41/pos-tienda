@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { openWhatsApp } from '@/lib/whatsapp'
 import { EVENTO_PEDIDOS_VISTOS } from '@/components/Sidebar'
 import { pasosDelPedido, siguientePaso } from '@/lib/flujoTsn'
+import { NOMBRE_PROCESADOR, procesadorDelPago } from '@/lib/pagoEnLinea'
 
 type Estado = 'pending_payment' | 'paid' | 'sent_to_tsn' | 'shipped' | 'delivered' | 'cancelled'
 
@@ -56,7 +57,7 @@ interface PedidoNacional {
 const ESTADOS_MP: Record<string, { label: string; color: string }> = {
   approved: { label: 'aprobado', color: '#4ade80' },
   pending: { label: 'pendiente (OXXO o transferencia sin pagar aún)', color: '#F0B429' },
-  in_process: { label: 'en revisión por Mercado Pago', color: '#F0B429' },
+  in_process: { label: 'en revisión', color: '#F0B429' },
   authorized: { label: 'autorizado', color: '#F0B429' },
   rejected: { label: 'rechazado', color: '#FF6B6B' },
   cancelled: { label: 'cancelado', color: '#FF6B6B' },
@@ -470,7 +471,7 @@ function TarjetaPedido({ p, nuevo, abierto, alternar, busy, cotizacionVista, onA
               {!p.tsn_folio && !['cancelled', 'delivered'].includes(p.status) && (
                 <button type="button" style={{ ...botonSecundario, color: ROJO, borderColor: 'rgba(255,107,107,.5)' }} disabled={busy}
                   onClick={() => void onAccion('cancelar', {}, p.mp_status === 'approved'
-                    ? `N-${p.folio} ya se pagó con Mercado Pago. Si lo cancelas, devuelve el dinero desde tu cuenta de Mercado Pago (operación ${p.mp_payment_id}). ¿Cancelar?`
+                    ? `N-${p.folio} ya se pagó con ${NOMBRE_PROCESADOR[procesadorDelPago(p.mp_payment_method)]}. Si lo cancelas, devuelve el dinero desde tu cuenta de ${NOMBRE_PROCESADOR[procesadorDelPago(p.mp_payment_method)]} (operación ${p.mp_payment_id}). ¿Cancelar?`
                     : `¿Cancelar el pedido N-${p.folio}?`)}>
                   Cancelar pedido
                 </button>
@@ -485,8 +486,8 @@ function TarjetaPedido({ p, nuevo, abierto, alternar, busy, cotizacionVista, onA
             <Paso n={1} titulo="Pago del cliente" estado={caja(pasos[0].hecho, ['confirmar_pago'])}>
               {p.mp_status ? (
                 <p style={{ margin: 0, fontWeight: 700, color: (ESTADOS_MP[p.mp_status] ?? { color: 'var(--text)' }).color }}>
-                  💳 Mercado Pago: {(ESTADOS_MP[p.mp_status] ?? { label: p.mp_status }).label}
-                  {p.mp_payment_method ? ` · ${p.mp_payment_method}` : ''}{p.mp_amount != null ? ` · ${fmt(p.mp_amount)}` : ''}
+                  💳 {NOMBRE_PROCESADOR[procesadorDelPago(p.mp_payment_method)]}: {(ESTADOS_MP[p.mp_status] ?? { label: p.mp_status }).label}
+                  {p.mp_payment_method ? ` · ${p.mp_payment_method.replace(/^stripe:/, '')}` : ''}{p.mp_amount != null ? ` · ${fmt(p.mp_amount)}` : ''}
                   {p.mp_payment_id ? <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · operación {p.mp_payment_id}</span> : null}
                 </p>
               ) : pasos[0].hecho ? <p style={{ margin: 0 }}>Pago confirmado.</p> : <p style={{ margin: 0 }}>Todavía no paga.</p>}

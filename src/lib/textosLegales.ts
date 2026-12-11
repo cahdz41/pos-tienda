@@ -13,7 +13,7 @@ export const NEGOCIO = {
   sitio: 'chocholand.cloud',
 }
 
-export const ACTUALIZADO = '6 de diciembre de 2026'
+export const ACTUALIZADO = '11 de diciembre de 2026'
 
 export interface Seccion {
   titulo: string
@@ -82,7 +82,7 @@ export const DEVOLUCIONES: TextoLegal = {
       ],
       lista: [
         'Saldo a favor para tu siguiente compra: se autoriza todos los lunes.',
-        'Reembolso de tu dinero: se hace los días 1 y 15 de cada mes, por el mismo medio con el que pagaste (si pagaste con Mercado Pago, la devolución llega a tu tarjeta o cuenta de Mercado Pago; los tiempos de acreditación dependen de tu banco).',
+        'Reembolso de tu dinero: se hace los días 1 y 15 de cada mes, por el mismo medio con el que pagaste (si pagaste en línea, la devolución llega a tu tarjeta o cuenta con la que pagaste; los tiempos de acreditación dependen de tu banco).',
       ],
       despues: [
         'El reembolso cubre el precio de los productos. El costo de envío se reembolsa solo cuando el error fue nuestro (producto equivocado, dañado o con defecto).',
@@ -132,7 +132,7 @@ export const TERMINOS: TextoLegal = {
       titulo: '4. Pedidos y pagos',
       lista: [
         'Tu pedido queda confirmado cuando recibimos el pago completo.',
-        'Puedes pagar en línea con Mercado Pago (tarjeta, OXXO, transferencia u otros medios que ofrezca) o por transferencia acordada por WhatsApp. Nosotros nunca vemos ni guardamos los datos de tu tarjeta: los procesa Mercado Pago.',
+        'Puedes pagar en línea con nuestro procesador de pagos (Stripe o Mercado Pago, con tarjeta, OXXO u otros medios que ofrezca) o por transferencia acordada por WhatsApp. Nosotros nunca vemos ni guardamos los datos de tu tarjeta: los procesa directamente el procesador de pagos.',
         'Los pagos en OXXO o por transferencia pueden tardar en acreditarse; tu pedido se procesa cuando el pago se confirma.',
         'Podemos rechazar o cancelar un pedido si detectamos un posible fraude, un error en el precio o falta de existencia; en ese caso te devolvemos el total que hayas pagado.',
       ],
@@ -192,7 +192,7 @@ export const PRIVACIDAD: TextoLegal = {
       lista: [
         'Datos de identificación y contacto: nombre, teléfono y correo electrónico.',
         'Datos de entrega: calle, número, colonia, código postal, ciudad, estado y referencias del domicilio.',
-        'Datos de tu pedido: productos, montos, forma de pago elegida y estado del pago. No recabamos ni guardamos los datos de tu tarjeta: los procesa directamente Mercado Pago.',
+        'Datos de tu pedido: productos, montos, forma de pago elegida y estado del pago. No recabamos ni guardamos los datos de tu tarjeta: los procesa directamente nuestro procesador de pagos (Stripe o Mercado Pago).',
         'Datos de navegación: páginas visitadas, dispositivo y navegador, mediante cookies y tecnologías similares (ver sección 6).',
       ],
       despues: ['No recabamos datos personales sensibles.'],
@@ -218,7 +218,7 @@ export const PRIVACIDAD: TextoLegal = {
       lista: [
         'Nuestro proveedor y distribuidor, que prepara y envía los pedidos con envío nacional (recibe tu nombre, teléfono y domicilio de entrega).',
         'Empresas de paquetería, para entregar tu paquete.',
-        'Mercado Pago, para procesar tu pago.',
+        'Nuestro procesador de pagos (Stripe o Mercado Pago), para procesar tu pago.',
         'Proveedores de tecnología que alojan la tienda y su base de datos, y nos ayudan a enviar avisos, quienes solo los usan para darnos ese servicio.',
         'Autoridades, cuando una ley o una orden de autoridad lo exija.',
       ],

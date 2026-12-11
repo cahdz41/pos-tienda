@@ -12,6 +12,7 @@ import AgregarFicha from '@/components/tienda/nacional/AgregarFicha'
 import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/InfoNacional'
+import { METODOS_PROCESADOR, NOMBRE_PROCESADOR, procesadorPago } from '@/lib/pagoEnLinea'
 
 // Ficha de un producto del catálogo nacional. Sale del mismo catálogo en caché (15 min),
 // así que no hace llamadas extra a TSN por cada producto.
@@ -135,7 +136,7 @@ export default async function FichaNacional({ params }: Props) {
           <ul className="nx-ficha-lista">
             <li><span aria-hidden="true">🚚</span><span><b>Envío a todo México:</b> {p.categoria === 'Combos' ? <>solo ${ENVIO_COMBO_COSTO} por ser combo (en lugar de ${ENVIO_COSTO_GUIA}), o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes</> : <>${ENVIO_COSTO_GUIA}, o gratis llevando {ENVIO_GRATIS_PIEZAS} productos participantes</>}. Llega en 3 a 8 días hábiles con número de guía.</span></li>
             <li><span aria-hidden="true">📍</span><span><b>Querétaro:</b> recógelo gratis en tienda o te lo llevamos por ${ENVIO_LOCAL_COSTO}. Listo en 2 días.</span></li>
-            <li><span aria-hidden="true">💬</span><span>{process.env.MP_ACCESS_TOKEN ? <><b>Pago seguro:</b> en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp.</> : <><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</>}</span></li>
+            <li><span aria-hidden="true">💬</span><span>{procesadorPago(process.env) ? <><b>Pago seguro:</b> en línea con {NOMBRE_PROCESADOR[procesadorPago(process.env)!]} ({METODOS_PROCESADOR[procesadorPago(process.env)!]}) o por WhatsApp.</> : <><b>Atención por WhatsApp:</b> revisamos tu pedido contigo antes de que pagues.</>}</span></li>
           </ul>
           <RedesConfianza compacto />
           <p style={{ margin: '16px 0 0', fontSize: '13px' }}>

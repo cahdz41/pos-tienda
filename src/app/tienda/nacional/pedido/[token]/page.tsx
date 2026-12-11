@@ -3,13 +3,15 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { mpConfigurado, procesarPago } from '@/lib/mercadoPago'
+import { procesarSesionStripe, stripeConfigurado } from '@/lib/stripe'
+import { procesadorPago } from '@/lib/pagoEnLinea'
 import { estadoParaCliente } from '@/lib/pagoMercadoPago'
 import { fmt } from '@/components/tienda/nacional/formato'
 import { WHATSAPP } from '@/components/tienda/nacional/InfoNacional'
 import BotonPagoEnLinea from '@/components/tienda/nacional/BotonPagoEnLinea'
 import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 
-// Página a la que regresa el cliente después de pagar en Mercado Pago (y donde puede volver
+// Página a la que regresa el cliente después de pagar en Stripe o Mercado Pago (y donde puede volver
 // a ver cómo va su pedido). Es privada: solo se entra con la llave del pedido.
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Tu pedido — Chocholand', robots: { index: false, follow: false } }
@@ -35,9 +37,15 @@ export default async function PedidoNacionalPage({ params, searchParams }: Props
   const query = await searchParams
   const idPago = typeof query.payment_id === 'string' ? query.payment_id : typeof query.collection_id === 'string' ? query.collection_id : ''
 
-  // Al regresar de Mercado Pago revisamos el pago de una vez (el aviso puede tardar unos segundos).
+  const sesionStripe = typeof query.stripe_sesion === 'string' ? query.stripe_sesion : ''
+
+  // Al regresar del pago lo revisamos de una vez (el aviso puede tardar unos segundos).
+  // Mercado Pago se revisa aunque esté apagado: puede haber pagos viejos por confirmar.
   if (mpConfigurado() && /^\d{1,30}$/.test(idPago)) {
     await procesarPago(idPago).catch(error => console.error('Regreso de Mercado Pago:', idPago, error))
+  }
+  if (stripeConfigurado() && /^cs_\w{10,200}$/.test(sesionStripe)) {
+    await procesarSesionStripe(sesionStripe).catch(error => console.error('Regreso de Stripe:', sesionStripe, error))
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,7 +60,8 @@ export default async function PedidoNacionalPage({ params, searchParams }: Props
   const estado = estadoParaCliente(pedido.status, pedido.mp_status)
   const t = TEXTOS[estado]
   const modo = pedido.shipping?.modo_entrega ?? 'paqueteria'
-  const puedePagar = mpConfigurado() && pedido.status === 'pending_payment' && estado !== 'en_proceso'
+  const procesador = procesadorPago(process.env)
+  const puedePagar = procesador !== null && pedido.status === 'pending_payment' && estado !== 'en_proceso'
   const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido nacional N-${pedido.folio}.`)}`
   const lineas = (pedido.items ?? []) as { nombre: string; cantidad: number; precio: number; sabores?: { nombre: string }[] }[]
 
@@ -92,7 +101,7 @@ export default async function PedidoNacionalPage({ params, searchParams }: Props
 
       {puedePagar && (
         <div style={{ marginTop: '18px' }}>
-          <BotonPagoEnLinea token={token} texto={estado === 'rechazado' ? 'Intentar pagar de nuevo' : 'Pagar en línea'} />
+          <BotonPagoEnLinea token={token} procesador={procesador ?? 'stripe'} texto={estado === 'rechazado' ? 'Intentar pagar de nuevo' : 'Pagar en línea'} />
         </div>
       )}
 

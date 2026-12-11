@@ -3,13 +3,17 @@ import { ENVIO_COMBO_COSTO, ENVIO_COSTO_GUIA, ENVIO_GRATIS_PIEZAS, ENVIO_KG_POR_
 import { SITE_URL } from '@/lib/site'
 import { FACEBOOK, INSTAGRAM, TIKTOK } from '@/lib/redes'
 import { IconoFacebook, IconoInstagram, IconoTikTok } from '@/components/tienda/IconosRedes'
+import { METODOS_PROCESADOR, NOMBRE_PROCESADOR, procesadorPago } from '@/lib/pagoEnLinea'
 
 // Contenido que da confianza en el catálogo nacional: sellos, cómo comprar, preguntas
 // frecuentes y contacto. Las preguntas también van a Google como datos estructurados (FAQ).
 // Todo lo que dice aquí debe ser cierto: si cambia una regla, cámbiala también aquí.
 
-// Solo en el servidor: hay llave de Mercado Pago (pago en línea disponible).
-const PAGO_EN_LINEA = Boolean(process.env.MP_ACCESS_TOKEN?.trim())
+// Solo en el servidor: el procesador de pago en línea activo (Stripe o Mercado Pago), o null.
+const PROCESADOR = procesadorPago(process.env)
+const PAGO_EN_LINEA = PROCESADOR
+  ? `en línea con ${NOMBRE_PROCESADOR[PROCESADOR]} (${METODOS_PROCESADOR[PROCESADOR]})`
+  : null
 export const WHATSAPP =process.env.NEXT_PUBLIC_STORE_WHATSAPP || '524427086715'
 export const DIRECCION = { calle: '15 de Mayo 5B', colonia: 'Centro', ciudad: 'Querétaro', estado: 'Qro.', pais: 'MX' }
 const WA_LINK = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, tengo una duda sobre un pedido con envío nacional.')}`
@@ -27,7 +31,7 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: '¿Cómo pago mi pedido?',
     respuesta: PAGO_EN_LINEA
-      ? 'Al terminar tu pedido puedes pagarlo en línea con Mercado Pago (tarjeta de crédito o débito, OXXO, transferencia o saldo de Mercado Pago) o escribirnos por WhatsApp con tu número de folio para pagar por transferencia. Preparamos y enviamos tu pedido al confirmar tu pago.'
+      ? `Al terminar tu pedido puedes pagarlo ${PAGO_EN_LINEA} o escribirnos por WhatsApp con tu número de folio. Preparamos y enviamos tu pedido al confirmar tu pago.`
       : 'Al terminar tu pedido te damos un número de folio. Escríbenos por WhatsApp con ese folio y te pasamos los datos de pago. Preparamos y enviamos tu pedido hasta confirmar tu pago.',
   },
   {
@@ -74,7 +78,7 @@ export function SellosConfianza() {
 export function ComoComprar() {
   const pasos = [
     { titulo: 'Arma tu pedido', texto: 'Elige tus productos y cómo quieres recibirlos. El costo de envío se calcula al momento en tu carrito.' },
-    { titulo: 'Paga seguro', texto: PAGO_EN_LINEA ? 'Paga en línea con Mercado Pago (tarjeta, OXXO o transferencia) o por WhatsApp con tu número de folio.' : 'Te damos un folio. Escríbenos por WhatsApp, revisamos tu pedido contigo y te pasamos los datos de pago.' },
+    { titulo: 'Paga seguro', texto: PAGO_EN_LINEA ? `Paga ${PAGO_EN_LINEA} o por WhatsApp con tu número de folio.` : 'Te damos un folio. Escríbenos por WhatsApp, revisamos tu pedido contigo y te pasamos los datos de pago.' },
     { titulo: 'Recíbelo en casa', texto: 'Enviamos tu pedido y te mandamos tu número de guía. En Querétaro también puedes recogerlo en tienda.' },
   ]
   return (

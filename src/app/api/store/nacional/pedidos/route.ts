@@ -4,7 +4,7 @@ import { limpiarEnvio, validarEnvio } from '@/lib/datosEnvio'
 import { cotizacionPublica, leerLineas, validarCarrito } from '@/lib/pedidoNacional'
 import { TsnApiError } from '@/lib/tsnApi'
 import { esEntregaLocal, esModoEntrega } from '@/lib/envioNacional'
-import { mpConfigurado } from '@/lib/mercadoPago'
+import { procesadorPago } from '@/lib/pagoEnLinea'
 
 /**
  * POST { envio: {...}, items: [{ id, cantidad }], modo?, notas? }
@@ -65,7 +65,8 @@ export async function POST(request: Request) {
         folio: data.folio,
         // Llave para pagar en línea y ver el estado del pedido (solo la tiene este cliente).
         token: data.public_token ?? null,
-        pago_en_linea: mpConfigurado() && Boolean(data.public_token),
+        pago_en_linea: Boolean(procesadorPago(process.env)) && Boolean(data.public_token),
+        procesador: procesadorPago(process.env),
         total: Number(data.total),
         creado: data.created_at,
         lineas: lineas.map(l => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, sabores: l.sabores?.map(s => s.nombre) ?? [] })),
