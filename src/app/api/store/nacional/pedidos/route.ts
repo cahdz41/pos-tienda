@@ -5,6 +5,8 @@ import { cotizacionPublica, leerLineas, validarCarrito } from '@/lib/pedidoNacio
 import { TsnApiError } from '@/lib/tsnApi'
 import { esEntregaLocal, esModoEntrega } from '@/lib/envioNacional'
 import { procesadorPago } from '@/lib/pagoEnLinea'
+import { sendBotAlert } from '@/lib/telegram'
+import { mensajePedidoNuevo } from '@/lib/avisoPedido'
 
 /**
  * POST { envio: {...}, items: [{ id, cantidad }], modo?, notas? }
@@ -60,12 +62,26 @@ export async function POST(request: Request) {
       .single()
     if (error) throw error
 
+    const pagoEnLinea = Boolean(procesadorPago(process.env)) && Boolean(data.public_token)
+    // Aviso al dueño aunque aún no pague: si no termina, le escribe por WhatsApp.
+    await sendBotAlert(mensajePedidoNuevo({
+      folio: data.folio,
+      nombre: envio.nombre,
+      telefono: envio.telefono,
+      total: Number(data.total),
+      modo,
+      ciudad: envio.ciudad,
+      estado: envio.estado,
+      piezas: lineas.reduce((n, l) => n + Number(l.cantidad), 0),
+      pagoEnLinea,
+    }))
+
     return NextResponse.json({
       pedido: {
         folio: data.folio,
         // Llave para pagar en línea y ver el estado del pedido (solo la tiene este cliente).
         token: data.public_token ?? null,
-        pago_en_linea: Boolean(procesadorPago(process.env)) && Boolean(data.public_token),
+        pago_en_linea: pagoEnLinea,
         procesador: procesadorPago(process.env),
         total: Number(data.total),
         creado: data.created_at,
