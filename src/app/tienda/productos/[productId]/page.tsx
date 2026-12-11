@@ -204,7 +204,7 @@ export default async function ProductoPage({ params }: Props) {
       <RelatedProductsCarousel
         products={related.products}
         offers={related.offers}
-        category={product.category}
+        category={categoriaVisible(product.category)}
       />
       <ProductAnalytics productId={product.id} entryPoint="direct" />
       <MedirEvento tipo="view_item" articulos={[{ id: product.id, nombre: product.name, precio: Math.min(...variants.map(v => Number(v.sale_price))), cantidad: 1, categoria: categoriaVisible(product.category) ?? undefined }]} />

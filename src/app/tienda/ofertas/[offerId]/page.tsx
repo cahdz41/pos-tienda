@@ -13,6 +13,7 @@ import RelatedProductsCarousel from '@/components/tienda/RelatedProductsCarousel
 import { getRelatedProducts } from '@/lib/relatedProductsServer'
 import { SITE_URL } from '@/lib/site'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 interface Props {
   params: Promise<{ offerId: string }>
@@ -136,6 +137,7 @@ export default async function OfertaPage({ params }: Props) {
         .maybeSingle()
     : { data: null }
 
+  const categoriaMostrada = categoriaVisible(productCategory)
   const related = hasRealVariants
     ? await getRelatedProducts(supabase, productId, productCategory, variants)
     : { products: [], offers: [] }
@@ -207,7 +209,7 @@ export default async function OfertaPage({ params }: Props) {
               textTransform: 'uppercase',
               letterSpacing: '0.12em',
             }}>
-              {productCategory}
+              {categoriaMostrada}
             </p>
           )}
 
@@ -277,10 +279,10 @@ export default async function OfertaPage({ params }: Props) {
       <RelatedProductsCarousel
         products={related.products}
         offers={related.offers}
-        category={productCategory}
+        category={categoriaMostrada}
       />
       {hasRealVariants && <ProductAnalytics productId={productId} entryPoint="offer" />}
-      <MedirEvento tipo="view_item" articulos={[{ id: productId, nombre: productName, precio: Number(offer.precio_oferta), cantidad: 1, categoria: productCategory }]} />
+      <MedirEvento tipo="view_item" articulos={[{ id: productId, nombre: productName, precio: Number(offer.precio_oferta), cantidad: 1, categoria: categoriaMostrada ?? undefined }]} />
     </main>
   )
 }

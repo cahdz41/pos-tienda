@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Offer, StoreProduct, StoreVariant } from '@/types'
 import { minimumAvailablePrice, selectRelatedProducts } from '@/lib/relatedProducts'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 interface RelatedProductsResult {
   products: StoreProduct[]
@@ -45,6 +46,8 @@ export async function getRelatedProducts(
     minimumAvailablePrice(currentVariants),
   )
 
+  for (const p of products) p.category = categoriaVisible(p.category)
+
   const variantIds = products.flatMap(product => product.product_variants.map(variant => variant.id))
   if (variantIds.length === 0) return { products, offers: [] }
 
@@ -54,5 +57,5 @@ export async function getRelatedProducts(
     .in('variant_id', variantIds)
     .order('created_at', { ascending: false })
 
-  return { products, offers: (offers ?? []) as Offer[] }
+  return { products, offers: ((offers ?? []) as Offer[]).map(o => ({ ...o, categoria: categoriaVisible(o.categoria) ?? o.categoria })) }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
@@ -26,7 +27,8 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const list = offers ?? []
+  // El nombre de la categoría que ve el cliente (p. ej. PRE-HORMONALES → Precursores).
+  const list = (offers ?? []).map(o => ({ ...o, categoria: categoriaVisible(o.categoria) }))
 
   // Para ofertas sin imagen pero con variant_id, busca la imagen actual del inventario
   const needImage = list.filter(o => !o.imagen && o.variant_id)

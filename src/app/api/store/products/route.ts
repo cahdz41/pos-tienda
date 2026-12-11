@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
+import { categoriaVisible } from '@/lib/categoriaLocal'
 
 export async function GET() {
   const supabase = createClient(
@@ -34,6 +35,7 @@ export async function GET() {
     .filter(p => !hiddenCats.has(p.category))
     .map(p => ({
       ...p,
+      category: categoriaVisible(p.category),
       product_variants: p.product_variants.filter((v: { stock: number }) => v.stock > 0),
     }))
     .filter(p => p.product_variants.length > 0)
