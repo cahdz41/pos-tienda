@@ -15,6 +15,7 @@ import { SITE_URL } from '@/lib/site'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
 import { categoriaVisible } from '@/lib/categoriaLocal'
 import { JsonLd } from '@/components/tienda/nacional/InfoNacional'
+import { devolucionesGoogle } from '@/lib/datosGoogle'
 
 interface Props {
   params: Promise<{ productId: string }>
@@ -132,15 +133,16 @@ export default async function ProductoPage({ params }: Props) {
     ...(product.name.includes(' - ') ? { brand: { '@type': 'Brand', name: product.name.split(' - ')[0].trim() } } : {}),
     ...(categoriaVisible(product.category) ? { category: categoriaVisible(product.category) } : {}),
     ...(precios.length ? {
+      // Offer (no AggregateOffer): es lo que Google acepta en "Fichas de comerciante".
       offers: {
-        '@type': 'AggregateOffer',
+        '@type': 'Offer',
         priceCurrency: 'MXN',
-        lowPrice: Math.min(...precios),
-        highPrice: Math.max(...precios),
-        offerCount: precios.length,
+        price: Math.min(...precios).toFixed(2),
         availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/NewCondition',
         url: urlProducto,
-        seller: { '@id': `${SITE_URL}/#tienda` },
+        seller: { '@type': 'Organization', name: 'Chocholand Suplementos' },
+        hasMerchantReturnPolicy: devolucionesGoogle(`${SITE_URL}/tienda/devoluciones`),
       },
     } : {}),
   }

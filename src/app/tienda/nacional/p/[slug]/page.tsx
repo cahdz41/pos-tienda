@@ -13,6 +13,7 @@ import MedirEvento from '@/components/tienda/nacional/MedirEvento'
 import RedesConfianza from '@/components/tienda/nacional/RedesConfianza'
 import { Contacto, JsonLd, SellosConfianza } from '@/components/tienda/nacional/InfoNacional'
 import { METODOS_PROCESADOR, NOMBRE_PROCESADOR, procesadorPago } from '@/lib/pagoEnLinea'
+import { devolucionesGoogle, envioNacionalGoogle } from '@/lib/datosGoogle'
 
 // Ficha de un producto del catálogo nacional. Sale del mismo catálogo en caché (15 min),
 // así que no hace llamadas extra a TSN por cada producto.
@@ -86,6 +87,8 @@ export default async function FichaNacional({ params }: Props) {
       availability: p.pocas_piezas ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
       seller: { '@type': 'Organization', name: 'Chocholand Suplementos' },
+      shippingDetails: envioNacionalGoogle(p.categoria === 'Combos'),
+      hasMerchantReturnPolicy: devolucionesGoogle(`${SITE_URL}/tienda/devoluciones`),
     },
   }
   const migas = {
