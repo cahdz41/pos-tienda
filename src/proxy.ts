@@ -20,10 +20,18 @@ export function proxy(request: NextRequest) {
   if (host === `www.${DOMINIO_TIENDA}`) {
     return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
   }
+  // chocholand.cloud sin ruta es la tienda (quien escribe la dirección o viene de redes).
+  // El POS se abre en chocholand.cloud/pos (o en el dominio viejo, que sigue igual).
+  if (host === DOMINIO_TIENDA && pathname === '/') {
+    return NextResponse.redirect(`https://${DOMINIO_TIENDA}/tienda${search}`, 301)
+  }
   if (host === DOMINIO_VIEJO && esPublica(pathname)) {
     return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
   }
-  return NextResponse.next()
+  const respuesta = NextResponse.next()
+  // El POS y el resto del sistema son privados: que Google nunca los muestre.
+  if (!esPublica(pathname) && pathname !== '/') respuesta.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  return respuesta
 }
 
 export const config = {
