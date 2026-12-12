@@ -43,18 +43,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const nacionales = await productosNacionales()
 
-  // Productos visibles en tienda
-  const { data: products, error } = await supabase
-    .from('products')
-    .select('id, updated_at')
-    .eq('store_visible', true)
-    .order('updated_at', { ascending: false })
+  // Productos de la tienda local: solo los que de verdad se ven (misma regla que
+  // /api/store/products): visibles, de una categoría no oculta y con algún sabor con
+  // existencia. Los demás dan "no encontrado" y Google castiga un mapa lleno de 404.
+  const [{ data: products, error }, { data: ocultas }] = await Promise.all([
+    supabase
+      .from('products')
+      .select('id, category, updated_at, product_variants ( stock )')
+      .eq('store_visible', true)
+      .order('updated_at', { ascending: false }),
+    supabase.from('store_category_visibility').select('name').eq('visible', false),
+  ])
 
   if (error || !products) {
     return [...staticRoutes, ...nacionales]
   }
 
-  const productRoutes: MetadataRoute.Sitemap = products.map(product => ({
+  const categoriasOcultas = new Set((ocultas ?? []).map((c: { name: string }) => c.name))
+  const visibles = (products as { id: string; category: string | null; updated_at: string | null; product_variants: { stock: number }[] | null }[])
+    .filter(p => !categoriasOcultas.has(p.category ?? '') && (p.product_variants ?? []).some(v => Number(v.stock) > 0))
+
+  const productRoutes: MetadataRoute.Sitemap = visibles.map(product => ({
     url: `${SITE_URL}/tienda/productos/${product.id}`,
     lastModified: product.updated_at ? new Date(product.updated_at) : new Date(),
     changeFrequency: 'weekly',

@@ -8,6 +8,7 @@ import ChatWidget from '@/components/tienda/ChatWidget'
 import Footer from '@/components/tienda/Footer'
 import Medicion from '@/components/tienda/Medicion'
 import { SITE_URL } from '@/lib/site'
+import { JsonLd, jsonLdTienda } from '@/components/tienda/nacional/InfoNacional'
 
 const OG_IMAGE = `${SITE_URL}/og-tienda.png`
 
@@ -62,6 +63,8 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
         fontFamily: 'var(--font-dm-sans, system-ui), sans-serif',
       }}
     >
+      {/* Para Google: quiénes somos, dónde estamos y nuestras redes (en todas las páginas de la tienda). */}
+      <JsonLd data={jsonLdTienda()} />
       <StoreAuthProvider>
         <StoreCartProvider>
           <StoreNav />

@@ -14,6 +14,7 @@ import { getRelatedProducts } from '@/lib/relatedProductsServer'
 import { SITE_URL } from '@/lib/site'
 import { aplicarFotosTsn } from '@/lib/fotosTsn'
 import { categoriaVisible } from '@/lib/categoriaLocal'
+import { JsonLd } from '@/components/tienda/nacional/InfoNacional'
 
 interface Props {
   params: Promise<{ productId: string }>
@@ -116,8 +117,37 @@ export default async function ProductoPage({ params }: Props) {
   const imageUrl = product.image_url ?? variants[0]?.image_url
   const related = await getRelatedProducts(supabase, product.id, product.category, variants)
 
+  // Para Google (resultados con precio, foto y "En existencia").
+  const precios = variants.map(v => Number(v.sale_price)).filter(n => n > 0)
+  const urlProducto = `${SITE_URL}/tienda/productos/${product.id}`
+  const jsonLdProducto = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    url: urlProducto,
+    ...(imageUrl ? { image: [imageUrl] } : {}),
+    description: (enrichedContent as { short_description?: string } | null)?.short_description
+      ?? product.store_description
+      ?? `${product.name} en Chocholand, tienda de suplementos deportivos en Querétaro.`,
+    ...(product.name.includes(' - ') ? { brand: { '@type': 'Brand', name: product.name.split(' - ')[0].trim() } } : {}),
+    ...(categoriaVisible(product.category) ? { category: categoriaVisible(product.category) } : {}),
+    ...(precios.length ? {
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'MXN',
+        lowPrice: Math.min(...precios),
+        highPrice: Math.max(...precios),
+        offerCount: precios.length,
+        availability: 'https://schema.org/InStock',
+        url: urlProducto,
+        seller: { '@id': `${SITE_URL}/#tienda` },
+      },
+    } : {}),
+  }
+
   return (
     <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '48px 24px 80px' }}>
+      <JsonLd data={jsonLdProducto} />
       {/* Breadcrumb */}
       <div style={{ marginBottom: '40px' }}>
         <Link href="/tienda" style={{
