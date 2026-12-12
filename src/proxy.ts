@@ -16,6 +16,10 @@ export function proxy(request: NextRequest) {
   const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
     .split(',')[0].trim().toLowerCase().replace(/:\d+$/, '')
   const { pathname, search } = request.nextUrl
+  // www.chocholand.cloud → chocholand.cloud (una sola dirección: Google no ve duplicados).
+  if (host === `www.${DOMINIO_TIENDA}`) {
+    return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
+  }
   if (host === DOMINIO_VIEJO && esPublica(pathname)) {
     return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
   }
