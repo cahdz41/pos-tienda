@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { fotosTsnDeSabores } from '@/lib/fotosTsn'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
@@ -46,14 +47,18 @@ export async function GET() {
   const imgByName = new Map<string, string | null>()
 
   if (variantIds.size > 0) {
-    const { data: variants } = await supabase
-      .from('product_variants')
-      .select('id, image_url, product:products(image_url)')
-      .in('id', [...variantIds])
+    const [{ data: variants }, fotosTsn] = await Promise.all([
+      supabase
+        .from('product_variants')
+        .select('id, image_url, product:products(image_url)')
+        .in('id', [...variantIds]),
+      fotosTsnDeSabores([...variantIds]),
+    ])
+    // Primero la foto de TSN (Config. Tienda → Fotos TSN), luego la propia.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const v of (variants ?? [] as any[])) {
       const productImg = Array.isArray(v.product) ? v.product[0]?.image_url : v.product?.image_url
-      imgByVariant.set(v.id, v.image_url ?? productImg ?? null)
+      imgByVariant.set(v.id, fotosTsn.get(v.id) ?? v.image_url ?? productImg ?? null)
     }
   }
 

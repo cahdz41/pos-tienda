@@ -51,3 +51,24 @@ export async function aplicarFotosTsn<P extends { image_url: string | null; prod
     return productos
   }
 }
+
+/**
+ * sabor local → foto de TSN, solo de los sabores enlazados que tienen foto en TSN.
+ * Para las listas de ofertas y paquetes, que guardan el sabor (variant_id) y no el producto.
+ */
+export async function fotosTsnDeSabores(variantIds: string[]): Promise<Map<string, string>> {
+  const resultado = new Map<string, string>()
+  if (!variantIds.length) return resultado
+  try {
+    const enlaces = await enlacesDe(variantIds)
+    if (!enlaces.size) return resultado
+    const fotos = await fotosTsnPorId()
+    for (const [sabor, tsnId] of enlaces) {
+      const foto = fotos.get(tsnId)
+      if (foto) resultado.set(sabor, foto)
+    }
+  } catch (error) {
+    console.error('Fotos TSN: se muestran las fotos propias', error)
+  }
+  return resultado
+}

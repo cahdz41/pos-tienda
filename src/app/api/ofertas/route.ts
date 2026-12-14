@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { categoriaVisible } from '@/lib/categoriaLocal'
+import { fotosTsnDeSabores } from '@/lib/fotosTsn'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
@@ -34,15 +35,19 @@ export async function GET() {
   const needImage = list.filter(o => !o.imagen && o.variant_id)
   if (needImage.length > 0) {
     const ids = needImage.map(o => o.variant_id)
-    const { data: variants } = await supabase
-      .from('product_variants')
-      .select('id, image_url, product:products(image_url)')
-      .in('id', ids)
+    const [{ data: variants }, fotosTsn] = await Promise.all([
+      supabase
+        .from('product_variants')
+        .select('id, image_url, product:products(image_url)')
+        .in('id', ids),
+      fotosTsnDeSabores(ids),
+    ])
 
+    // Igual que en la ficha: primero la foto de TSN (Config. Tienda → Fotos TSN), luego la propia.
     const imgMap = new Map<string, string | null>(
       ((variants ?? []) as VariantImageRow[]).map(v => {
         const productImg = Array.isArray(v.product) ? v.product[0]?.image_url : v.product?.image_url
-        return [v.id, v.image_url ?? productImg ?? null]
+        return [v.id, fotosTsn.get(v.id) ?? v.image_url ?? productImg ?? null]
       })
     )
 
