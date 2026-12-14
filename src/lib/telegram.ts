@@ -50,3 +50,18 @@ export async function sendBotAlert(message: string) {
     // silencioso — alertas no deben interrumpir el flujo principal
   }
 }
+
+/** Mensaje de texto simple (sin Markdown) al chat del dueño. Devuelve si se envió. */
+export async function enviarTextoTelegram(texto: string): Promise<boolean> {
+  if (!BOT_TOKEN || !ADMIN_CHAT_ID) return false
+  try {
+    const r = await fetch(`${BASE}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: ADMIN_CHAT_ID, text: texto.slice(0, 4000), disable_web_page_preview: true }),
+    })
+    return r.ok
+  } catch {
+    return false
+  }
+}
