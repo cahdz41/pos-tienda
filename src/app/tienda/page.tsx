@@ -748,8 +748,23 @@ export default function TiendaPage() {
     return () => { cancelled = true }
   }, [view])
 
+  // Liga directa: /tienda?ver=ofertas o /tienda?ver=paquetes (y chocholand.cloud/ofertas,
+  // que redirige aquí) abre esa sección. Al cambiar de sección la dirección se actualiza
+  // para que se pueda copiar y compartir.
+  useEffect(() => {
+    const ver = new URLSearchParams(window.location.search).get('ver')
+    if (ver === 'ofertas' || ver === 'paquetes') {
+      setView(ver)
+      setTimeout(() => document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' }), 150)
+    }
+  }, [])
+
   function goToView(v: TiendaView) {
     setView(v)
+    const url = new URL(window.location.href)
+    if (v === 'catalogo') url.searchParams.delete('ver')
+    else url.searchParams.set('ver', v)
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
     document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' })
   }
 

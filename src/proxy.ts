@@ -25,6 +25,10 @@ export function proxy(request: NextRequest) {
   if (host === DOMINIO_TIENDA && pathname === '/') {
     return NextResponse.redirect(`https://${DOMINIO_TIENDA}/tienda${search}`, 301)
   }
+  // Ligas cortas para compartir por WhatsApp: chocholand.cloud/ofertas y /paquetes.
+  if (host === DOMINIO_TIENDA && (pathname === '/ofertas' || pathname === '/paquetes')) {
+    return NextResponse.redirect(`https://${DOMINIO_TIENDA}/tienda?ver=${pathname.slice(1)}`, 307)
+  }
   if (host === DOMINIO_VIEJO && esPublica(pathname)) {
     return NextResponse.redirect(`https://${DOMINIO_TIENDA}${pathname}${search}`, 301)
   }
