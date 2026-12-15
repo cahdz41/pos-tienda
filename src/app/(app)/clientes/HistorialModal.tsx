@@ -3,10 +3,13 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
 import type { Customer } from '@/types'
+import DetalleCompraModal from './DetalleCompraModal'
 
 interface TimelineEntry {
   id: string
   type: 'sale' | 'payment'
+  /** id de la venta (solo compras), para abrir su detalle. */
+  saleId?: string
   amount: number
   date: string
   label: string
@@ -24,6 +27,7 @@ interface Props {
 export default function HistorialModal({ customer, onClose }: Props) {
   const [timeline, setTimeline] = useState<TimelineEntry[]>([])
   const [loading,  setLoading]  = useState(true)
+  const [compraAbierta, setCompraAbierta] = useState<string | null>(null)
 
   useEffect(() => { loadHistory() }, [])
 
@@ -56,6 +60,7 @@ export default function HistorialModal({ customer, onClose }: Props) {
     const salesEntries: TimelineEntry[] = (sales ?? []).map((s: any) => ({
       id:     `s-${s.id}`,
       type:   'sale' as const,
+      saleId: s.id,
       amount: s.total,
       date:   s.created_at,
       label:  'Compra a crédito',
@@ -134,8 +139,13 @@ export default function HistorialModal({ customer, onClose }: Props) {
           ) : (
             <div className="flex flex-col gap-2">
               {timeline.map(entry => (
-                <div key={entry.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5"
-                  style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                <div key={entry.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-opacity"
+                  role={entry.saleId ? 'button' : undefined}
+                  tabIndex={entry.saleId ? 0 : undefined}
+                  title={entry.saleId ? 'Ver los productos de esta compra' : undefined}
+                  onClick={entry.saleId ? () => setCompraAbierta(entry.saleId!) : undefined}
+                  onKeyDown={entry.saleId ? e => { if (e.key === 'Enter') setCompraAbierta(entry.saleId!) } : undefined}
+                  style={{ background: 'var(--bg)', border: '1px solid var(--border)', cursor: entry.saleId ? 'pointer' : 'default' }}>
                   {/* Ícono */}
                   <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0"
                     style={{
@@ -148,6 +158,9 @@ export default function HistorialModal({ customer, onClose }: Props) {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{entry.label}</p>
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{formatDate(entry.date)}</p>
+                    {entry.saleId && (
+                      <p className="text-xs font-semibold" style={{ color: 'var(--accent)', fontSize: '10px' }}>Ver compra ›</p>
+                    )}
                   </div>
 
                   {/* Monto */}
@@ -161,6 +174,7 @@ export default function HistorialModal({ customer, onClose }: Props) {
           )}
         </div>
       </div>
+      {compraAbierta && <DetalleCompraModal saleId={compraAbierta} onClose={() => setCompraAbierta(null)} />}
     </div>
   )
 }
