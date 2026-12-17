@@ -57,14 +57,21 @@ async function facebook(c: CredMeta, s: RangoMeta) {
   const pagina = await graph<{ access_token?: string; followers_count?: number; fan_count?: number }>(
     c.token, c.pagina_id, { fields: 'access_token,followers_count,fan_count' },
   )
+  const seguidores = pagina.followers_count ?? pagina.fan_count ?? 0
   const tokenPagina = pagina.access_token || c.token
   type Post = { message?: string; shares?: { count?: number }; reactions?: { summary?: { total_count?: number } }; comments?: { summary?: { total_count?: number } } }
-  const posts = await graph<{ data?: Post[] }>(tokenPagina, `${c.pagina_id}/posts`, {
+  const params = {
     fields: 'message,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)',
     since: unix(s.desdeUtc), until: unix(s.hastaUtc), limit: '50',
-  })
+  }
+  // "published_posts" solo trae lo que publicó la página; "/posts" también puede pedir el permiso
+  // pages_read_user_content. Si ninguno se deja, se reportan solo los seguidores.
+  const posts = await graph<{ data?: Post[] }>(tokenPagina, `${c.pagina_id}/published_posts`, params)
+    .catch(() => graph<{ data?: Post[] }>(tokenPagina, `${c.pagina_id}/posts`, params))
+    .catch(() => null)
+  if (!posts) return { ...resumirRed(seguidores, []), publicaciones: null }
   return resumirRed(
-    pagina.followers_count ?? pagina.fan_count ?? 0,
+    seguidores,
     (posts.data ?? []).map(p => ({
       texto: p.message,
       interacciones: (p.reactions?.summary?.total_count ?? 0) + (p.comments?.summary?.total_count ?? 0) + (p.shares?.count ?? 0),

@@ -210,6 +210,7 @@ function lineasRed(l: string[], titulo: string, r: ResumenRed | null | string) {
   if (typeof r === 'string') { l.push(`${titulo}: no se pudo leer (${r})`); return }
   if (!r) return
   l.push(`${titulo}: ${num(r.seguidores)} seguidores`)
+  if (r.publicaciones === null) return
   const partes = [`${r.publicaciones} publicaciones`, `${num(r.interacciones)} reacciones y comentarios`]
   if (r.alcance) partes.push(`llegaste a ${num(r.alcance)} personas`)
   l.push(`   ${partes.join(' · ')}`)
@@ -240,7 +241,8 @@ export function sugerencias(d: DatosReporte): string[] {
   }
   const fb = d.meta && typeof d.meta === 'object' && typeof d.meta.facebook === 'object' ? d.meta.facebook : null
   const ig = d.meta && typeof d.meta === 'object' && typeof d.meta.instagram === 'object' ? d.meta.instagram : null
-  if ((fb || ig) && (fb?.publicaciones ?? 0) + (ig?.publicaciones ?? 0) === 0) {
+  const conocidas = [fb, ig].filter(r => r && r.publicaciones !== null)
+  if (conocidas.length && conocidas.every(r => r!.publicaciones === 0) && fb?.publicaciones !== null) {
     s.push('No publicaste nada en Facebook ni Instagram esta semana: con 2 o 3 publicaciones se nota.')
   }
   return s

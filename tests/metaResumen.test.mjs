@@ -68,3 +68,18 @@ test('sugerencias: anuncio sin mensajes y semana sin publicar', () => {
   assert.ok(s.some(x => /sin traer mensajes/.test(x)))
   assert.ok(s.some(x => /No publicaste/.test(x)))
 })
+
+test('reporte: Facebook sin acceso a publicaciones muestra solo seguidores y no regaña', () => {
+  const d = {
+    ...base(),
+    meta: {
+      anuncios: null,
+      facebook: { seguidores: 1142, publicaciones: null, interacciones: 0 },
+      instagram: { seguidores: 365, publicaciones: 0, interacciones: 0 },
+    },
+  }
+  const t = mensajeReporte(d)
+  assert.match(t, /Facebook: 1,142 seguidores/)
+  assert.doesNotMatch(t, /null publicaciones/)
+  assert.ok(!sugerencias(d).some(x => /No publicaste/.test(x)))
+})

@@ -15,7 +15,8 @@ export interface Publicacion { texto: string; interacciones: number }
 
 export interface ResumenRed {
   seguidores: number
-  publicaciones: number
+  /** null = Meta no dejó leer las publicaciones (solo se conocen los seguidores). */
+  publicaciones: number | null
   interacciones: number
   /** Personas alcanzadas en la semana (solo si Meta lo da). */
   alcance?: number
