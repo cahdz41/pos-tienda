@@ -1,16 +1,17 @@
-// Lectura de Google Analytics 4 y Search Console con una cuenta de servicio de Google
-// (solo lectura). Sin SDK: el token se firma aquí (JWT RS256) y se usan las APIs REST.
+// Lectura de Google Analytics 4 y Search Console (solo lectura). Sin SDK: se usan las APIs REST.
+// El acceso sale de un archivo de credenciales que puede ser de dos tipos (ver googleCredencial.ts):
+//   • la cuenta de Google del dueño, conectada con scripts/google-conectar.mjs (recomendado), o
+//   • una cuenta de servicio (robot), con el token firmado aquí (JWT RS256).
 //
 // Variables de entorno (solo en el servidor):
-//   GOOGLE_CREDENCIALES_ARCHIVO  ruta al .json de la cuenta de servicio (p. ej. /etc/chocholand/google-reporte.json)
+//   GOOGLE_CREDENCIALES_ARCHIVO  ruta al .json de credenciales (p. ej. /etc/chocholand/google-reporte.json)
 //   GA4_PROPERTY_ID              número de la propiedad de Analytics (no el "G-…")
 //   SEARCH_CONSOLE_SITIO         opcional; por defecto "sc-domain:chocholand.cloud"
 
 import { createSign } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { leerCredencial, type Credencial } from './googleCredencial'
 import type { DatosGoogle, DatosVisitas, Rango } from './reporteSemanal'
-
-interface Credenciales { client_email: string; private_key: string }
 
 const ALCANCES = [
   'https://www.googleapis.com/auth/analytics.readonly',
@@ -20,36 +21,51 @@ const ALCANCES = [
 export const googleConfigurado = () => Boolean(process.env.GOOGLE_CREDENCIALES_ARCHIVO?.trim())
 export const analyticsConfigurado = () => googleConfigurado() && Boolean(process.env.GA4_PROPERTY_ID?.trim())
 
-async function credenciales(): Promise<Credenciales> {
+async function credencial(): Promise<Credencial> {
   const ruta = process.env.GOOGLE_CREDENCIALES_ARCHIVO!.trim()
-  const json = JSON.parse(await readFile(ruta, 'utf8')) as Partial<Credenciales>
-  if (!json.client_email || !json.private_key) throw new Error('el archivo de Google no es de una cuenta de servicio')
-  return { client_email: json.client_email, private_key: json.private_key }
+  return leerCredencial(JSON.parse(await readFile(ruta, 'utf8')))
 }
 
 const b64url = (s: string | Buffer) => Buffer.from(s).toString('base64url')
 
 let tokenGuardado: { valor: string; vence: number } | null = null
 
-async function token(): Promise<string> {
-  if (tokenGuardado && tokenGuardado.vence > Date.now() + 60_000) return tokenGuardado.valor
-  const { client_email, private_key } = await credenciales()
+function cuerpoToken(c: Credencial): URLSearchParams {
+  if (c.tipo === 'cuenta') {
+    return new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: c.client_id,
+      client_secret: c.client_secret,
+      refresh_token: c.refresh_token,
+    })
+  }
   const ahora = Math.floor(Date.now() / 1000)
   const cuerpo = `${b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64url(JSON.stringify({
-    iss: client_email, scope: ALCANCES, aud: 'https://oauth2.googleapis.com/token', iat: ahora, exp: ahora + 3600,
+    iss: c.client_email, scope: ALCANCES, aud: 'https://oauth2.googleapis.com/token', iat: ahora, exp: ahora + 3600,
   }))}`
-  const firma = createSign('RSA-SHA256').update(cuerpo).sign(private_key)
+  const firma = createSign('RSA-SHA256').update(cuerpo).sign(c.private_key)
+  return new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion: `${cuerpo}.${b64url(firma)}`,
+  })
+}
+
+async function token(): Promise<string> {
+  if (tokenGuardado && tokenGuardado.vence > Date.now() + 60_000) return tokenGuardado.valor
+  const c = await credencial()
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: `${cuerpo}.${b64url(firma)}`,
-    }),
+    body: cuerpoToken(c),
     cache: 'no-store',
   })
   const j = await r.json() as { access_token?: string; expires_in?: number; error_description?: string; error?: string }
-  if (!r.ok || !j.access_token) throw new Error(`Google no dio acceso: ${j.error_description || j.error || r.status}`)
+  if (!r.ok || !j.access_token) {
+    const vencido = c.tipo === 'cuenta' && j.error === 'invalid_grant'
+    throw new Error(vencido
+      ? 'la conexión con tu cuenta de Google venció o se quitó; vuelve a correr google-conectar'
+      : `Google no dio acceso: ${j.error_description || j.error || r.status}`)
+  }
   tokenGuardado = { valor: j.access_token, vence: Date.now() + (j.expires_in ?? 3600) * 1000 }
   return j.access_token
 }
