@@ -39,14 +39,35 @@ function preguntar(texto, { oculto = false } = {}) {
 
 const b64url = b => Buffer.from(b).toString('base64url')
 
+// Quita comillas, comas y espacios que se cuelan al copiar del JSON ("client_id": "…",).
+const limpiar = v => v.trim().replace(/^"?(client_id|client_secret)"?\s*:\s*/, '').replace(/^["']+|["',]+$/g, '').trim()
+
+async function pedirConfirmado({ texto, oculto = false, valido, error, mostrar }) {
+  for (;;) {
+    const v = limpiar(await preguntar(texto, { oculto }))
+    if (!valido(v)) { console.log(`   ✗ ${error}\n`); continue }
+    console.log(`   Recibí: ${mostrar(v)}`)
+    const ok = (await preguntar('   ¿Se pegó bien? Escribe s (sí) o n (no) y Enter: ')).toLowerCase()
+    if (ok.startsWith('s')) { console.log('   ✓ Guardado.\n'); return v }
+    console.log('   Va de nuevo.\n')
+  }
+}
+
 async function main() {
   console.log('\n=== Conectar el reporte con tu cuenta de Google (solo lectura) ===\n')
-  const client_id = await preguntar('1) Pega el ID de cliente y presiona Enter: ')
-  if (!client_id.endsWith('.apps.googleusercontent.com')) {
-    throw new Error('Eso no parece un ID de cliente (debe terminar en .apps.googleusercontent.com).')
-  }
-  const client_secret = await preguntar('2) Pega el Secreto del cliente (no se verá) y presiona Enter: ', { oculto: true })
-  if (client_secret.length < 10) throw new Error('El secreto quedó vacío o incompleto.')
+  const client_id = await pedirConfirmado({
+    texto: 'PASO 1 de 3. Pega el ID de cliente (client_id) y presiona Enter: ',
+    valido: v => v.endsWith('.apps.googleusercontent.com'),
+    error: 'Eso no parece el ID de cliente: debe terminar en .apps.googleusercontent.com. Intenta otra vez.',
+    mostrar: v => v,
+  })
+  const client_secret = await pedirConfirmado({
+    texto: 'PASO 2 de 3. Pega el Secreto del cliente (client_secret; no se verá) y presiona Enter: ',
+    oculto: true,
+    valido: v => v.length >= 20 && !/\s/.test(v),
+    error: 'El secreto quedó vacío, incompleto o con espacios. Intenta otra vez.',
+    mostrar: v => `${v.slice(0, 7)}…${v.slice(-3)} (${v.length} caracteres)`,
+  })
 
   const verificador = b64url(randomBytes(32))
   const reto = b64url(createHash('sha256').update(verificador).digest())
@@ -60,21 +81,23 @@ async function main() {
     code_challenge: reto,
     code_challenge_method: 'S256',
   })
-  console.log('\n3) Abre esta liga en tu computadora o celular y entra con tu cuenta de Google:\n')
+  console.log('\nAhora abre esta liga en tu computadora o celular y entra con tu cuenta de Google:\n')
   console.log(liga)
   console.log('\n   Al final el navegador mostrará "No se puede acceder a este sitio". Es normal.')
   console.log('   Copia la dirección COMPLETA de arriba (empieza con http://127.0.0.1:8765/?...).\n')
-  const pegado = await preguntar('4) Pega aquí esa dirección y presiona Enter: ')
-
-  let codigo = pegado
-  try {
-    const u = new URL(pegado)
-    if (u.searchParams.get('error')) throw new Error(`Google respondió: ${u.searchParams.get('error')}`)
-    codigo = u.searchParams.get('code') || ''
-  } catch (e) {
-    if (e instanceof Error && e.message.startsWith('Google respondió')) throw e
+  let codigo = ''
+  while (!codigo) {
+    const pegado = limpiar(await preguntar('PASO 3 de 3. Pega aquí esa dirección y presiona Enter: '))
+    try {
+      const u = new URL(pegado)
+      if (u.searchParams.get('error')) throw new Error(`Google respondió: ${u.searchParams.get('error')}`)
+      codigo = u.searchParams.get('code') || ''
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('Google respondió')) throw e
+    }
+    if (!codigo) console.log('   ✗ No encontré el código en esa dirección. Cópiala completa (empieza con http://127.0.0.1:8765/?) e intenta otra vez.\n')
   }
-  if (!codigo) throw new Error('No encontré el código en la dirección. Vuelve a correr el script.')
+  console.log('   ✓ Dirección recibida, tiene el código de Google.')
 
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
