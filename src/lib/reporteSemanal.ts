@@ -3,6 +3,8 @@
 // Funciones puras (tests/reporteSemanal.test.mjs); quien junta los datos es
 // src/app/api/reportes/semanal/route.ts.
 
+import type { DatosMeta, ResumenRed } from './metaResumen'
+
 /** México centro ya no cambia de horario: siempre UTC-6. */
 const DESFASE_MX_HORAS = 6
 
@@ -112,6 +114,8 @@ export interface DatosReporte {
   visitas: DatosVisitas | null | string
   google: DatosGoogle | null | string
   pedidos: DatosPedidos | null | string
+  /** Facebook, Instagram y anuncios. Ausente = no se pidió. */
+  meta?: DatosMeta | null | string
 }
 
 /** Quita la marca del final de los títulos de página ("… | Chocholand"). */
@@ -167,6 +171,31 @@ export function mensajeReporte(d: DatosReporte): string {
     l.push(`💰 Ventas pagadas: ${pesos(p.ventas)}${cv ? ` (${cv})` : ''}`)
   }
 
+  // Facebook, Instagram y anuncios
+  if (d.meta !== undefined) {
+    l.push('')
+    if (typeof d.meta === 'string') l.push(`📣 Facebook e Instagram: no se pudieron leer (${d.meta})`)
+    else if (!d.meta) l.push('📣 Facebook e Instagram: falta conectar Meta')
+    else {
+      const m = d.meta
+      if (typeof m.anuncios === 'string') l.push(`📣 Anuncios: no se pudieron leer (${m.anuncios})`)
+      else if (m.anuncios) {
+        const a = m.anuncios
+        if (!a.gasto) l.push('📣 Anuncios: no hubo anuncios activos')
+        else {
+          l.push(`📣 Anuncios: gastaste ${pesos(a.gasto)}`)
+          l.push(`   Llegaron a ${num(a.alcance)} personas · ${num(a.clics)} clics · ${num(a.mensajes)} mensajes`)
+          if (a.mensajes) l.push(`   Cada mensaje te costó ${pesos(a.gasto / a.mensajes)}`)
+          if (a.campanas.length > 1) {
+            a.campanas.slice(0, 4).forEach(c => l.push(`   • ${c.nombre.slice(0, 40)}: ${pesos(c.gasto)}, ${num(c.mensajes)} mensajes`))
+          }
+        }
+      }
+      lineasRed(l, '📘 Facebook', m.facebook)
+      lineasRed(l, '📸 Instagram', m.instagram)
+    }
+  }
+
   // Lo que conviene revisar
   const avisos = sugerencias(d)
   if (avisos.length) {
@@ -175,6 +204,16 @@ export function mensajeReporte(d: DatosReporte): string {
     avisos.forEach(a => l.push(`   • ${a}`))
   }
   return l.join('\n')
+}
+
+function lineasRed(l: string[], titulo: string, r: ResumenRed | null | string) {
+  if (typeof r === 'string') { l.push(`${titulo}: no se pudo leer (${r})`); return }
+  if (!r) return
+  l.push(`${titulo}: ${num(r.seguidores)} seguidores`)
+  const partes = [`${r.publicaciones} publicaciones`, `${num(r.interacciones)} reacciones y comentarios`]
+  if (r.alcance) partes.push(`llegaste a ${num(r.alcance)} personas`)
+  l.push(`   ${partes.join(' · ')}`)
+  if (r.mejor) l.push(`   La que más gustó: "${r.mejor.texto}" (${num(r.mejor.interacciones)})`)
 }
 
 /** Reglas sencillas para señalar algo que vale la pena mirar. */
@@ -194,6 +233,15 @@ export function sugerencias(d: DatosReporte): string[] {
   }
   if (g && g.impresiones >= 200 && g.clics / g.impresiones < 0.01) {
     s.push('Google te muestra, pero casi nadie da clic: conviene mejorar títulos y fotos de los productos más buscados.')
+  }
+  const a = d.meta && typeof d.meta === 'object' && typeof d.meta.anuncios === 'object' ? d.meta.anuncios : null
+  if (a && a.gasto >= 100 && a.mensajes === 0) {
+    s.push(`Los anuncios gastaron ${pesos(a.gasto)} sin traer mensajes: cambia la imagen, el texto o la zona.`)
+  }
+  const fb = d.meta && typeof d.meta === 'object' && typeof d.meta.facebook === 'object' ? d.meta.facebook : null
+  const ig = d.meta && typeof d.meta === 'object' && typeof d.meta.instagram === 'object' ? d.meta.instagram : null
+  if ((fb || ig) && (fb?.publicaciones ?? 0) + (ig?.publicaciones ?? 0) === 0) {
+    s.push('No publicaste nada en Facebook ni Instagram esta semana: con 2 o 3 publicaciones se nota.')
   }
   return s
 }
