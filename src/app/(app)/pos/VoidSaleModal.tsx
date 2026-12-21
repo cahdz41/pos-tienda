@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { moverStock } from '@/lib/moverStock'
 import { useAuth } from '@/contexts/AuthContext'
 
 // ── Tipos locales ────────────────────────────────────────────────────────────
@@ -148,26 +149,33 @@ export default function VoidSaleModal({ onClose, onVoided }: Props) {
 
       if (cancelErr) throw new Error(cancelErr.message)
 
-      // 2 — Restaurar stock (obtener valores actuales primero)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: currentVariants } = await (supabase as any)
-        .from('product_variants')
-        .select('id, stock')
-        .in('id', selected.items.map(i => i.variant_id))
-
-      const stockMap: Record<string, number> = {}
-      if (currentVariants) {
-        for (const v of currentVariants) stockMap[v.id] = v.stock
-      }
-
-      await Promise.allSettled(
-        selected.items.map(item =>
+      // 2 — Restaurar stock sumando en la base
+      await moverStock(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        supabase as any,
+        selected.items.map(i => ({ variant_id: i.variant_id, cambio: i.quantity })),
+        async () => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (supabase as any)
+          const { data: currentVariants } = await (supabase as any)
             .from('product_variants')
-            .update({ stock: (stockMap[item.variant_id] ?? 0) + item.quantity })
-            .eq('id', item.variant_id)
-        )
+            .select('id, stock')
+            .in('id', selected.items.map(i => i.variant_id))
+
+          const stockMap: Record<string, number> = {}
+          if (currentVariants) {
+            for (const v of currentVariants) stockMap[v.id] = v.stock
+          }
+
+          await Promise.allSettled(
+            selected.items.map(item =>
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              (supabase as any)
+                .from('product_variants')
+                .update({ stock: (stockMap[item.variant_id] ?? 0) + item.quantity })
+                .eq('id', item.variant_id)
+            )
+          )
+        }
       )
 
       onVoided()

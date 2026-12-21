@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { moverStock } from '@/lib/moverStock'
 import { calculateCardSettlement } from '@/lib/financialAccounts'
 import { useAuth } from '@/contexts/AuthContext'
 import type { CartItem, Customer, Shift } from '@/types'
@@ -301,14 +302,19 @@ export default function PaymentModal({ cart, total, activeShift, autoMode, onSuc
         }
       }
 
-      // 4 — Decrementar stock (no-fatal)
-      await Promise.allSettled(cart.map(item =>
+      // 4 — Decrementar stock en la base, no con el número en pantalla (no-fatal)
+      await moverStock(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (supabase as any)
-          .from('product_variants')
-          .update({ stock: Math.max(0, item.variant.stock - item.quantity) })
-          .eq('id', item.variant.id)
-      ))
+        supabase as any,
+        cart.map(item => ({ variant_id: item.variant.id, cambio: -item.quantity })),
+        () => Promise.allSettled(cart.map(item =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (supabase as any)
+            .from('product_variants')
+            .update({ stock: Math.max(0, item.variant.stock - item.quantity) })
+            .eq('id', item.variant.id)
+        ))
+      )
 
       // 5 — Actualizar cliente
       if (selectedCustomer) {

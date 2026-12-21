@@ -1,0 +1,98 @@
+// Recepción de mercancía: decide a qué variante del catálogo corresponde lo que
+// la IA leyó en una foto. Lógica pura (sin red ni base de datos) para probarla.
+import { rankVoiceProductMatches } from './voiceProductMatch.ts'
+import { removeAccents } from './voiceNormalize.ts'
+
+export interface VarianteCatalogo {
+  id: string
+  product_id: string
+  name: string
+  flavor: string | null
+  barcode: string
+  stock: number
+}
+
+export interface LecturaFoto {
+  marca: string
+  producto: string
+  tamano: string | null
+  sabor: string | null
+  /** true solo si el sabor se lee completo en la etiqueta */
+  saborLegible: boolean
+}
+
+export type Resolucion =
+  | { estado: 'listo'; variante: VarianteCatalogo }
+  | { estado: 'preguntar_sabor'; productId: string; nombre: string; opciones: VarianteCatalogo[]; sugerida: VarianteCatalogo | null }
+  | { estado: 'elegir_producto'; opciones: { productId: string; nombre: string }[] }
+  | { estado: 'pendiente'; motivo: 'producto_no_encontrado' | 'sabor_no_encontrado'; productId: string | null }
+
+const MIN_PRODUCTO = 0.72
+const MARGEN_PRODUCTO = 0.08
+
+// Español -> inglés, porque las etiquetas vienen en inglés y tú hablas en español.
+const SINONIMOS: [RegExp, string][] = [
+  [/\b(chocolate|choco)\b/g, 'chocolate'], [/\bvainilla\b/g, 'vanilla'], [/\bfresa\b/g, 'strawberry'],
+  [/\bgalletas?\b/g, 'cookies'], [/\bcrema\b/g, 'cream'], [/\b(ponche|punch) (de )?frutas\b/g, 'fruit punch'],
+  [/\bnaranja\b/g, 'orange'], [/\buva\b/g, 'grape'], [/\bsandia\b/g, 'watermelon'], [/\blimon\b/g, 'lemon'],
+  [/\bmango\b/g, 'mango'], [/\bpina\b/g, 'pineapple'], [/\bplatano\b/g, 'banana'], [/\bcafe\b/g, 'coffee'],
+  [/\b(sin sabor|natural)\b/g, 'unflavored'], [/\bmalteada\b/g, 'milkshake'], [/\bhawaiana?\b/g, 'hawaiian'],
+  [/\bgomitas?\b/g, 'gummy'], [/\bacid[ao]s?\b/g, 'sour'], [/\bmanzana\b/g, 'apple'], [/\bcereza\b/g, 'cherry'],
+  [/\b(frambuesa azul|mora azul)\b/g, 'blue raspberry'],
+]
+
+function palabrasSabor(texto: string): string[] {
+  let t = removeAccents(texto.toLowerCase())
+  for (const [re, en] of SINONIMOS) t = t.replace(re, en)
+  return [...new Set(t.replace(/[^a-z0-9]+/g, ' ').split(' ').filter(p => p && !['de', 'con', 'y', 'and', 'sabor', 'flavor', 'the', 'es'].includes(p)))]
+}
+
+/** Devuelve la variante solo si hay UNA ganadora clara; ante empate, null. */
+export function buscarSabor(dicho: string, opciones: VarianteCatalogo[]): VarianteCatalogo | null {
+  const q = palabrasSabor(dicho)
+  if (!q.length) return null
+  const puntos = opciones.map(v => {
+    const s = palabrasSabor(v.flavor ?? '')
+    const comunes = q.filter(p => s.includes(p)).length
+    return { v, exacto: comunes === q.length && comunes === s.length, p: s.length ? (2 * comunes) / (q.length + s.length) : 0, todas: comunes === q.length }
+  })
+  const exactos = puntos.filter(x => x.exacto)
+  if (exactos.length) return exactos.length === 1 ? exactos[0].v : null
+  // "chocolate" solo vale si un único sabor lo contiene.
+  const contienen = puntos.filter(x => x.todas)
+  return contienen.length === 1 ? contienen[0].v : null
+}
+
+/** ¿El tamaño leído contradice al del catálogo? (2kg contra 5lbs) */
+function tamanoContradice(leido: string | null, nombre: string): boolean {
+  const gramos = (t: string): number[] => [...t.toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|libras?|gr?s?|g)\b/g)]
+    .map(m => Number(m[1]) * (m[2].startsWith('k') ? 1000 : m[2].startsWith('l') ? 453.6 : 1))
+  const a = gramos(leido ?? ''), b = gramos(nombre)
+  return a.length > 0 && b.length > 0 && !a.some(x => b.some(y => Math.abs(x - y) / y < 0.04))
+}
+
+export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): Resolucion {
+  const grupos = new Map<string, VarianteCatalogo[]>()
+  for (const v of catalogo) grupos.set(v.product_id, [...(grupos.get(v.product_id) ?? []), v])
+  const productos = [...grupos].filter(([, vs]) => !tamanoContradice(l.tamano, vs[0].name))
+    .map(([id, vs]) => ({ id, name: vs[0].name, flavor: null, stock: 0 }))
+  const top = rankVoiceProductMatches(`${l.marca} ${l.producto}`, productos, 4).filter(m => m.score >= MIN_PRODUCTO)
+  if (!top.length) return { estado: 'pendiente', motivo: 'producto_no_encontrado', productId: null }
+  const cerca = top.filter(m => top[0].score - m.score < MARGEN_PRODUCTO)
+  if (cerca.length > 1) return { estado: 'elegir_producto', opciones: cerca.map(m => ({ productId: m.item.id, nombre: m.item.name })) }
+
+  const { id, name } = top[0].item
+  const opciones = grupos.get(id)!
+  if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
+  const variante = l.sabor ? buscarSabor(l.sabor, opciones) : null
+  if (l.sabor && l.saborLegible) {
+    return variante ? { estado: 'listo', variante } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: id }
+  }
+  return { estado: 'preguntar_sabor', productId: id, nombre: name, opciones, sugerida: variante }
+}
+
+/** Respuesta hablada a "¿qué sabor es?": coincide con la base o se va a pendientes. */
+export function resolverSaborDicho(dicho: string, productId: string, catalogo: VarianteCatalogo[]): Resolucion {
+  const v = buscarSabor(dicho, catalogo.filter(x => x.product_id === productId))
+  return v ? { estado: 'listo', variante: v } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId }
+}

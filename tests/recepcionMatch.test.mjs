@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { resolverLectura, resolverSaborDicho } from '../src/lib/recepcionMatch.ts'
+
+const v = (id, product_id, name, flavor) => ({ id, product_id, name, flavor, barcode: id, stock: 1 })
+const cat = [
+  v('w1', 'w', 'Applied Nutrition - Critical Whey 2kg', 'Chocolate Milkshake'),
+  v('w2', 'w', 'Applied Nutrition - Critical Whey 2kg', 'Vanilla Milkshake'),
+  v('w3', 'w', 'Applied Nutrition - Critical Whey 2kg', 'White Chocolate'),
+  v('x1', 'x', 'Applied Nutrition - Critical Whey 900g', 'Chocolate Milkshake'),
+  v('n1', 'n', 'Dragon Pharma - Venom Essential 30 serv', 'Sour Gummy'),
+  v('n2', 'n', 'Dragon Pharma - Venom Essential 30 serv', 'Fruit Punch'),
+  v('p1', 'p', 'Insane Labz - Psychotic 35 serv', 'Hawaiian Orange'),
+  v('p2', 'p', 'Insane Labz - Psychotic 35 serv', 'Gummy Candy'),
+  v('c1', 'c', 'Giant Sports - Collagen Plus', 'Fruit Punch'),
+  v('k1', 'k', 'Mutant - Creatina 300g', null),
+]
+const l = (marca, producto, tamano, sabor, saborLegible = true) => ({ marca, producto, tamano, sabor, saborLegible })
+
+test('las 4 fotos de prueba', () => {
+  assert.equal(resolverLectura(l('Applied Nutrition', 'Critical Whey', '2kg', 'Chocolate Milkshake'), cat).variante?.id, 'w1')
+  assert.equal(resolverLectura(l('Giant Sports', 'Collagen Plus', null, 'Fruit Punch'), cat).variante?.id, 'c1')
+  assert.equal(resolverLectura(l('Dragon Pharma', 'Venom Essential', null, 'Sour Gummy'), cat).variante?.id, 'n1')
+  const p = resolverLectura(l('Insane Labz', 'Psychotic', null, 'Hawaiian Orange', false), cat)
+  assert.equal(p.estado, 'preguntar_sabor'); assert.equal(p.sugerida?.id, 'p1'); assert.equal(p.opciones.length, 2)
+})
+test('sin tamaño visible y dos presentaciones: pregunta, no adivina', () => {
+  assert.equal(resolverLectura(l('Applied Nutrition', 'Critical Whey', null, 'Chocolate Milkshake'), cat).estado, 'elegir_producto')
+})
+test('sabor dicho en español', () => {
+  assert.equal(resolverSaborDicho('naranja hawaiana', 'p', cat).variante?.id, 'p1')
+  assert.equal(resolverSaborDicho('es vainilla', 'w', cat).variante?.id, 'w2')
+  assert.equal(resolverSaborDicho('ponche de frutas', 'n', cat).variante?.id, 'n2')
+})
+test('sabor ambiguo o inexistente va a pendientes', () => {
+  assert.equal(resolverSaborDicho('chocolate', 'w', cat).estado, 'pendiente')
+  assert.equal(resolverSaborDicho('sandía', 'p', cat).estado, 'pendiente')
+  assert.deepEqual(resolverLectura(l('Dragon Pharma', 'Venom Essential', null, 'Watermelon'), cat), { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: 'n' })
+})
+test('producto nuevo va a pendientes; tamaño distinto no se confunde', () => {
+  assert.equal(resolverLectura(l('Nutrex', 'Lipo 6 Black', null, null), cat).motivo, 'producto_no_encontrado')
+  assert.equal(resolverLectura(l('Applied Nutrition', 'Critical Whey', '450g', 'Chocolate Milkshake'), cat).estado, 'pendiente')
+})
+test('producto sin sabor queda listo', () => {
+  assert.equal(resolverLectura(l('Mutant', 'Creatina', '300g', null), cat).variante?.id, 'k1')
+})
