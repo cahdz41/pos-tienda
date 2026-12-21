@@ -41,7 +41,8 @@ const SINONIMOS: [RegExp, string][] = [
   [/\bmango\b/g, 'mango'], [/\bpina\b/g, 'pineapple'], [/\bplatano\b/g, 'banana'], [/\bcafe\b/g, 'coffee'],
   [/\b(sin sabor|natural)\b/g, 'unflavored'], [/\bmalteada\b/g, 'milkshake'], [/\bhawaiana?\b/g, 'hawaiian'],
   [/\bgomitas?\b/g, 'gummy'], [/\bacid[ao]s?\b/g, 'sour'], [/\bmanzana\b/g, 'apple'], [/\bcereza\b/g, 'cherry'],
-  [/\b(frambuesa azul|mora azul)\b/g, 'blue raspberry'],
+  [/\b(frambuesa azul|mora azul)\b/g, 'blue raspberry'], [/\b(lichi|litchi|lichee|lychi)\b/g, 'lychee'],
+  [/\bmaracuya\b/g, 'passion fruit'], [/\bfrutos rojos\b/g, 'berry'], [/\bcoco\b/g, 'coconut'], [/\bmenta\b/g, 'mint'],
 ]
 
 function palabrasSabor(texto: string): string[] {
@@ -50,20 +51,34 @@ function palabrasSabor(texto: string): string[] {
   return [...new Set(t.replace(/[^a-z0-9]+/g, ' ').split(' ').filter(p => p && !['de', 'con', 'y', 'and', 'sabor', 'flavor', 'the', 'es'].includes(p)))]
 }
 
+function distancia(a: string, b: string): number {
+  const fila = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let diag = fila[0]; fila[0] = i
+    for (let j = 1; j <= b.length; j++) { const arriba = fila[j]; fila[j] = a[i - 1] === b[j - 1] ? diag : Math.min(diag, arriba, fila[j - 1]) + 1; diag = arriba }
+  }
+  return fila[b.length]
+}
+/** Palabras iguales o casi iguales ("lychee" ~ "lichee", "cookies" ~ "cookie"). */
+const casi = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && distancia(a, b) <= (Math.max(a.length, b.length) >= 7 ? 2 : 1))
+
 /** Devuelve la variante solo si hay UNA ganadora clara; ante empate, null. */
 export function buscarSabor(dicho: string, opciones: VarianteCatalogo[]): VarianteCatalogo | null {
   const q = palabrasSabor(dicho)
   if (!q.length) return null
   const puntos = opciones.map(v => {
     const s = palabrasSabor(v.flavor ?? '')
-    const comunes = q.filter(p => s.includes(p)).length
-    return { v, exacto: comunes === q.length && comunes === s.length, p: s.length ? (2 * comunes) / (q.length + s.length) : 0, todas: comunes === q.length }
+    const comunes = q.filter(p => s.some(x => casi(p, x))).length
+    return { v, exacto: comunes === q.length && comunes === s.length, todas: comunes === q.length, alguna: comunes > 0 }
   })
   const exactos = puntos.filter(x => x.exacto)
   if (exactos.length) return exactos.length === 1 ? exactos[0].v : null
   // "chocolate" solo vale si un único sabor lo contiene.
   const contienen = puntos.filter(x => x.todas)
-  return contienen.length === 1 ? contienen[0].v : null
+  if (contienen.length) return contienen.length === 1 ? contienen[0].v : null
+  // "Lychee Splash" leído contra "Lychee" en tu base: vale si solo un sabor comparte palabra.
+  const parecidos = puntos.filter(x => x.alguna)
+  return parecidos.length === 1 && q.length <= 3 ? parecidos[0].v : null
 }
 
 /** ¿El tamaño leído contradice al del catálogo? (2kg contra 5lbs) */
@@ -97,6 +112,26 @@ function puntuar(l: LecturaFoto, productos: { id: string; name: string; flavor: 
   return [...puntos].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score)
 }
 
+/**
+ * El mismo producto a veces está dado de alta dos veces con nombre casi igual
+ * ("Raw - Cbum Essential 30serv" y "RAW - CBUM Essential Pre-Workout 30 serv").
+ * Busca el sabor en esos gemelos; solo acepta si hay uno solo.
+ */
+function enGemelos(sabor: string, productId: string, catalogo: VarianteCatalogo[]): VarianteCatalogo | null {
+  const base = catalogo.find(v => v.product_id === productId)
+  if (!base) return null
+  const pal = (t: string) => new Set(removeAccents(t.toLowerCase()).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !['pre', 'workout', 'serv', 'servings', 'proteina', 'protein'].includes(w)))
+  const mias = pal(base.name)
+  if (!mias.size) return null
+  const gemelos = catalogo.filter(v => {
+    if (v.product_id === productId || tamanoContradice(base.name, v.name)) return false
+    const suyas = pal(v.name)
+    const comunes = [...mias].filter(w => suyas.has(w)).length
+    return comunes >= Math.max(2, Math.ceil(Math.min(mias.size, suyas.size) * 0.75))
+  })
+  return gemelos.length ? buscarSabor(sabor, gemelos) : null
+}
+
 export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): Resolucion {
   const grupos = new Map<string, VarianteCatalogo[]>()
   for (const v of catalogo) grupos.set(v.product_id, [...(grupos.get(v.product_id) ?? []), v])
@@ -123,8 +158,10 @@ export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): R
   const opciones = grupos.get(id)!
   if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
   const variante = l.sabor ? buscarSabor(l.sabor, opciones) : null
+  if (l.sabor && l.saborLegible && variante) return { estado: 'listo', variante }
   if (l.sabor && l.saborLegible) {
-    return variante ? { estado: 'listo', variante } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: id }
+    const gemelo = enGemelos(l.sabor, id, catalogo)
+    if (gemelo) return { estado: 'listo', variante: gemelo }
   }
   return { estado: 'preguntar_sabor', productId: id, nombre: nombre(id), opciones, sugerida: variante }
 }
@@ -146,8 +183,8 @@ export function resolverConCatalogo(l: LecturaFoto, catalogo: VarianteCatalogo[]
   if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
   if (elegida && l.saborLegible) return { estado: 'listo', variante: elegida }
   if (l.sabor && l.saborLegible && !elegida) {
-    const porTexto = buscarSabor(l.sabor, opciones)
-    return porTexto ? { estado: 'listo', variante: porTexto } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: l.productId! }
+    const porTexto = buscarSabor(l.sabor, opciones) ?? enGemelos(l.sabor, l.productId!, catalogo)
+    if (porTexto) return { estado: 'listo', variante: porTexto }
   }
   return {
     estado: 'preguntar_sabor', productId: l.productId!, nombre: opciones[0].name, opciones,

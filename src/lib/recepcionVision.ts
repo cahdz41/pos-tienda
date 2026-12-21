@@ -47,6 +47,7 @@ abreviados o escritos distinto que la etiqueta; compara por marca, producto y pr
   dos presentaciones y no se ve el tamaño, o no estás seguro, o no está en el catálogo, usa null.
 - "sabor_codigo": el código del sabor (por ejemplo "P12.3") solo si leíste el sabor y corresponde a uno de ese producto
   (por ejemplo "Vanilla Cake" puede ser "Pastel de vainilla"). Si el sabor no se lee o no está en la lista, usa null.
+- Si el mismo producto aparece varias veces en el catálogo con nombres parecidos, elige el que tiene el sabor que leíste.
 Nunca inventes códigos que no estén en el catálogo.`
 
 const FORMATO = (cat: boolean) => `Responde solo JSON: {"productos":[{"marca":string|null,"producto":string|null,"tamano":string|null,"sabor":string|null,"saborLegible":boolean,"completo":boolean,"piezas":number${cat ? ',"codigo":string|null,"sabor_codigo":string|null' : ''}}]}`

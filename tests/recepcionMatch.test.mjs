@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolverLectura, resolverSaborDicho } from '../src/lib/recepcionMatch.ts'
+import { resolverConCatalogo, resolverLectura, resolverSaborDicho } from '../src/lib/recepcionMatch.ts'
 
 const v = (id, product_id, name, flavor) => ({ id, product_id, name, flavor, barcode: id, stock: 1 })
 const cat = [
@@ -35,7 +35,7 @@ test('sabor dicho en español', () => {
 test('sabor ambiguo o inexistente va a pendientes', () => {
   assert.equal(resolverSaborDicho('chocolate', 'w', cat).estado, 'pendiente')
   assert.equal(resolverSaborDicho('sandía', 'p', cat).estado, 'pendiente')
-  assert.deepEqual(resolverLectura(l('Dragon Pharma', 'Venom Essential', null, 'Watermelon'), cat), { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: 'n' })
+  assert.equal(resolverLectura(l('Dragon Pharma', 'Venom Essential', null, 'Watermelon'), cat).estado, 'preguntar_sabor')
 })
 test('producto nuevo va a pendientes; tamaño distinto no se confunde', () => {
   assert.equal(resolverLectura(l('Nutrex', 'Lipo 6 Black', null, null), cat).motivo, 'producto_no_encontrado')
@@ -61,4 +61,21 @@ test('Mutant Whey 5lbs sin sabor: pregunta el sabor, no el producto', () => {
 })
 test('RUM con nombre corto', () => {
   assert.equal(resolverLectura(l('RUM', 'Essential Pre-Workout', null, 'Orange Mango'), cat2).variante?.id, 'r1')
+})
+
+const cat3 = [
+  v('c1', 'c', 'Raw - Cbum Essential Pre-Workout 30serv', 'Orange Mango'), v('c2', 'c', 'Raw - Cbum Essential Pre-Workout 30serv', 'Pink Lemonade'),
+  v('d1', 'd', 'RAW - CBUM Essential 30 serv', 'Lychee'),
+  v('e1', 'e', 'Raw - Cbum Thavage Pre 40serv', 'Lychee'),
+]
+test('sabor escrito distinto o en un registro gemelo del producto', () => {
+  assert.equal(resolverLectura(l('Raw', 'Cbum Essential Pre-Workout', null, 'Lychee'), cat3).variante?.id, 'd1')
+  assert.equal(resolverConCatalogo({ ...l('Bum', 'Essential Pre-workout', null, 'Lychee'), productId: 'c', variantId: null }, cat3).variante?.id, 'd1')
+  const lichi = [v('f1', 'f', 'Raw - Cbum Essential', 'Lichi'), v('f2', 'f', 'Raw - Cbum Essential', 'Orange Mango')]
+  assert.equal(resolverLectura(l('Raw', 'Cbum Essential', null, 'Lychee'), lichi).variante?.id, 'f1')
+  assert.equal(resolverLectura(l('Raw', 'Cbum Essential', null, 'Lychee Splash'), lichi).variante?.id, 'f1')
+})
+test('si el sabor no está en ningún lado, pregunta con las opciones en vez de darlo por nuevo', () => {
+  const r = resolverConCatalogo({ ...l('Raw', 'Cbum Essential', null, 'Watermelon'), productId: 'c', variantId: null }, cat3)
+  assert.equal(r.estado, 'preguntar_sabor'); assert.equal(r.opciones.length, 2)
 })
