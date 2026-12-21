@@ -19,6 +19,9 @@ export interface LecturaFoto {
   sabor: string | null
   /** true solo si el sabor se lee completo en la etiqueta */
   saborLegible: boolean
+  /** Producto y sabor de tu catálogo que eligió la IA, si eligió alguno */
+  productId?: string | null
+  variantId?: string | null
 }
 
 export type Resolucion =
@@ -130,4 +133,24 @@ export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): R
 export function resolverSaborDicho(dicho: string, productId: string, catalogo: VarianteCatalogo[]): Resolucion {
   const v = buscarSabor(dicho, catalogo.filter(x => x.product_id === productId))
   return v ? { estado: 'listo', variante: v } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId }
+}
+
+/**
+ * Usa primero lo que eligió la IA viendo tu catálogo; si no eligió nada,
+ * compara nombres (resolverLectura).
+ */
+export function resolverConCatalogo(l: LecturaFoto, catalogo: VarianteCatalogo[]): Resolucion {
+  const opciones = l.productId ? catalogo.filter(v => v.product_id === l.productId) : []
+  if (!opciones.length) return resolverLectura(l, catalogo)
+  const elegida = l.variantId ? opciones.find(v => v.id === l.variantId) ?? null : null
+  if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
+  if (elegida && l.saborLegible) return { estado: 'listo', variante: elegida }
+  if (l.sabor && l.saborLegible && !elegida) {
+    const porTexto = buscarSabor(l.sabor, opciones)
+    return porTexto ? { estado: 'listo', variante: porTexto } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: l.productId! }
+  }
+  return {
+    estado: 'preguntar_sabor', productId: l.productId!, nombre: opciones[0].name, opciones,
+    sugerida: elegida ?? (l.sabor ? buscarSabor(l.sabor, opciones) : null),
+  }
 }

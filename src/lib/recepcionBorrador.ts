@@ -1,5 +1,5 @@
 // Renglones de una recepción de mercancía antes de confirmarla. Lógica pura.
-import { resolverLectura, resolverSaborDicho, type Resolucion, type VarianteCatalogo } from './recepcionMatch.ts'
+import { resolverConCatalogo, resolverSaborDicho, type Resolucion, type VarianteCatalogo } from './recepcionMatch.ts'
 import type { ProductoLeido } from './recepcionVision.ts'
 
 export interface VarianteRecepcion extends VarianteCatalogo {
@@ -70,7 +70,7 @@ export function filasDeFoto(leidos: ProductoLeido[], foto: number, catalogo: Var
   let cortados = 0
   for (const l of leidos) {
     if (!l.completo) { cortados++; continue }
-    filas.push(aplicar(filaVacia(nuevaKey(), foto, l), resolverLectura(l, catalogo), [...previas, ...filas]))
+    filas.push(aplicar(filaVacia(nuevaKey(), foto, l), resolverConCatalogo(l, catalogo), [...previas, ...filas]))
   }
   return { filas, cortados }
 }

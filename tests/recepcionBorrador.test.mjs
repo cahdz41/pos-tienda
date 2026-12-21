@@ -14,7 +14,7 @@ let n = 0; const key = () => `k${n++}`
 
 test('respuesta del modelo: tolera markdown y valores raros, rechaza basura', () => {
   const r = interpretarRespuesta('```json\n{"productos":[{"marca":null,"producto":"X","sabor":null,"saborLegible":true,"piezas":"muchas"}]}\n```')
-  assert.deepEqual(r[0], { marca: '', producto: 'X', tamano: null, sabor: null, saborLegible: false, completo: true, piezas: 1 })
+  assert.deepEqual(r[0], { marca: '', producto: 'X', tamano: null, sabor: null, saborLegible: false, completo: true, piezas: 1, productId: null, variantId: null })
   assert.throws(() => interpretarRespuesta('no veo nada'))
 })
 test('foto: listo, sabor por preguntar, nuevo y cortado', () => {
@@ -48,4 +48,25 @@ test('producto nuevo exige código, categoría, costo y venta', () => {
   f = { ...f, nuevo: { ...f.nuevo, venta: '499' } }; assert.equal(faltante(f), null)
   assert.equal(itemsParaConfirmar([f])[0].nombre, 'Nutrex - Lipo 6 60caps')
   assert.deepEqual(codigosRepetidos([f, { ...f, key: 'y' }]), ['123'])
+})
+
+import { catalogoParaPrompt } from '../src/lib/recepcionVision.ts'
+test('la IA elige del catálogo: códigos válidos se respetan, inventados se descartan', () => {
+  const vc = [
+    { id: 'n1', product_id: 'n', name: 'Nano Pharma - Proteína Nanowhey 4 libras', flavor: 'Pastel de Vainilla' },
+    { id: 'n2', product_id: 'n', name: 'Nano Pharma - Proteína Nanowhey 4 libras', flavor: 'Chocolate' },
+    { id: 'm1', product_id: 'm', name: 'Mutant - Whey 5lbs', flavor: 'Triple Chocolate' },
+    { id: 'm2', product_id: 'm', name: 'Mutant - Whey 5lbs', flavor: 'Fresa' },
+  ]
+  const c = catalogoParaPrompt(vc)
+  assert.match(c.texto, /P2 Nano Pharma - Proteína Nanowhey 4 libras: P2\.1 Pastel de Vainilla; P2\.2 Chocolate/)
+  const r = interpretarRespuesta(JSON.stringify({ productos: [
+    { marca: 'Nano Pharma', producto: 'NanoWhey Performance', sabor: 'Vanilla Cake', saborLegible: true, piezas: 1, codigo: 'P2', sabor_codigo: 'P2.1' },
+    { marca: 'Mutant', producto: 'Whey', tamano: '5lbs', sabor: null, saborLegible: false, piezas: 2, codigo: 'p1', sabor_codigo: null },
+    { marca: 'X', producto: 'Y', sabor: 'Z', saborLegible: true, piezas: 1, codigo: 'P99', sabor_codigo: 'P1.1' },
+  ] }), c)
+  assert.deepEqual([r[0].productId, r[0].variantId, r[1].productId, r[1].variantId, r[2].productId, r[2].variantId], ['n', 'n1', 'm', null, null, null])
+  const cat = vc.map(v => ({ ...v, barcode: v.id, stock: 0 }))
+  const { filas } = filasDeFoto(r, 0, cat, [], () => Math.random().toString())
+  assert.deepEqual(filas.map(f => [f.estado, f.variantId ?? f.productId]), [['listo', 'n1'], ['sabor', 'm'], ['pendiente', null]])
 })
