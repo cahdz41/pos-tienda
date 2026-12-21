@@ -70,3 +70,14 @@ test('la IA elige del catálogo: códigos válidos se respetan, inventados se de
   const { filas } = filasDeFoto(r, 0, cat, [], () => Math.random().toString())
   assert.deepEqual(filas.map(f => [f.estado, f.variantId ?? f.productId]), [['listo', 'n1'], ['sabor', 'm'], ['pendiente', null]])
 })
+
+test('dos botes del mismo producto: se suman solo si son el mismo sabor', () => {
+  const cat = [
+    { id: 'o', product_id: 'c', name: 'Raw - Cbum Essential Pre-Workout 30serv', flavor: 'Orange Mango', barcode: '1', stock: 0 },
+    { id: 'y', product_id: 'c', name: 'Raw - Cbum Essential Pre-Workout 30serv', flavor: 'Lyche', barcode: '2', stock: 0 },
+  ]
+  const bote = sabor => ({ marca: 'Raw', producto: 'Cbum Essential Pre-Workout', tamano: null, sabor, saborLegible: true, completo: true, piezas: 1 })
+  const { filas } = filasDeFoto([bote('Orange Mango'), bote('Lychee'), bote('Orange Mango')], 0, cat, [], () => Math.random().toString())
+  assert.deepEqual(filas.map(f => [f.variantId, f.cantidad]), [['o', '2'], ['y', '1']])
+  assert.equal(interpretarRespuesta('{"productos":[{"producto":"X","piezas":7}]}')[0].piezas, 1)
+})

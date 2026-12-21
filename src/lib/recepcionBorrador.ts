@@ -70,7 +70,11 @@ export function filasDeFoto(leidos: ProductoLeido[], foto: number, catalogo: Var
   let cortados = 0
   for (const l of leidos) {
     if (!l.completo) { cortados++; continue }
-    filas.push(aplicar(filaVacia(nuevaKey(), foto, l), resolverConCatalogo(l, catalogo), [...previas, ...filas]))
+    const fila = aplicar(filaVacia(nuevaKey(), foto, l), resolverConCatalogo(l, catalogo), previas)
+    // En la misma foto, solo se suman los que resultaron ser el mismo sabor de tu catálogo.
+    const igual = fila.estado === 'listo' ? filas.find(f => f.estado === 'listo' && f.variantId === fila.variantId) : undefined
+    if (igual) { igual.cantidad = String(Number(igual.cantidad) + Number(fila.cantidad)); continue }
+    filas.push(fila)
   }
   return { filas, cortados }
 }
