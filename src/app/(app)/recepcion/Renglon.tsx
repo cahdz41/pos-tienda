@@ -105,8 +105,18 @@ export default function Renglon({ fila, foto, catalogo, categorias, bloqueado, o
             {fila.opcionesProducto.map(id => (
               <Opcion key={id} onClick={() => onProducto(id)}>{catalogo.find(v => v.product_id === id)?.name}</Opcion>
             ))}
-            <Opcion onClick={() => onCambio({ estado: 'pendiente', productId: null })}>Ninguno de estos</Opcion>
+            <Opcion onClick={() => onCambio({ estado: 'pendiente', productId: null })}>No está en mi catálogo</Opcion>
           </div>
+        )}
+        {fila.estado === 'producto' && (
+          <>
+            <Campo label="¿No es ninguno? Búscalo" value={buscar} onChange={setBuscar} placeholder="Escribe marca o nombre" />
+            {resultados.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {resultados.map(r => <Opcion key={r.id} onClick={() => { setBuscar(''); onProducto(r.id) }}>{r.name}</Opcion>)}
+              </div>
+            )}
+          </>
         )}
 
         {fila.estado === 'sabor' && (

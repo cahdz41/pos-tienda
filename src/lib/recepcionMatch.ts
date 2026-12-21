@@ -71,24 +71,59 @@ function tamanoContradice(leido: string | null, nombre: string): boolean {
   return a.length > 0 && b.length > 0 && !a.some(x => b.some(y => Math.abs(x - y) / y < 0.04))
 }
 
+const compacto = (t: string) => removeAccents(t.toLowerCase()).replace(/[^a-z0-9]/g, '')
+
+/** Qué tan parecido es lo leído a un producto: prueba varias formas y se queda con la mejor. */
+function puntuar(l: LecturaFoto, productos: { id: string; name: string; flavor: null; stock: number }[]) {
+  const puntos = new Map<string, number>()
+  const consultas = [`${l.marca} ${l.producto}`, l.producto, `${l.marca} ${l.producto} ${l.tamano ?? ''}`].filter(q => q.trim())
+  for (const q of consultas) {
+    for (const m of rankVoiceProductMatches(q, productos, 8)) puntos.set(m.item.id, Math.max(puntos.get(m.item.id) ?? 0, m.score))
+  }
+  // Nombres pegados o separados: "NanoWhey" = "Nano Whey". Palabras de más ("Performance") no estorban.
+  const palabras = removeAccents(l.producto.toLowerCase()).split(/[^a-z0-9]+/).filter(p => p.length >= 4)
+  const marca = compacto(l.marca)
+  for (const p of productos) {
+    const nombre = compacto(p.name)
+    const clave = palabras.filter(w => nombre.includes(w)).length
+    if (compacto(l.producto).length >= 5 && nombre.includes(compacto(l.producto))) puntos.set(p.id, Math.max(puntos.get(p.id) ?? 0, 0.9))
+    else if (clave > 0 && clave >= Math.ceil(palabras.length / 2) && (!marca || nombre.includes(marca.slice(0, 5)))) {
+      puntos.set(p.id, Math.max(puntos.get(p.id) ?? 0, 0.75 + 0.05 * clave))
+    }
+  }
+  return [...puntos].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score)
+}
+
 export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): Resolucion {
   const grupos = new Map<string, VarianteCatalogo[]>()
   for (const v of catalogo) grupos.set(v.product_id, [...(grupos.get(v.product_id) ?? []), v])
   const productos = [...grupos].filter(([, vs]) => !tamanoContradice(l.tamano, vs[0].name))
     .map(([id, vs]) => ({ id, name: vs[0].name, flavor: null, stock: 0 }))
-  const top = rankVoiceProductMatches(`${l.marca} ${l.producto}`, productos, 4).filter(m => m.score >= MIN_PRODUCTO)
-  if (!top.length) return { estado: 'pendiente', motivo: 'producto_no_encontrado', productId: null }
-  const cerca = top.filter(m => top[0].score - m.score < MARGEN_PRODUCTO)
-  if (cerca.length > 1) return { estado: 'elegir_producto', opciones: cerca.map(m => ({ productId: m.item.id, nombre: m.item.name })) }
+  const todos = puntuar(l, productos)
+  const top = todos.filter(m => m.score >= MIN_PRODUCTO)
+  const nombre = (id: string) => grupos.get(id)![0].name
+  if (!top.length) {
+    const parecidos = todos.filter(m => m.score >= 0.5).slice(0, 4)
+    return parecidos.length
+      ? { estado: 'elegir_producto', opciones: parecidos.map(m => ({ productId: m.id, nombre: nombre(m.id) })) }
+      : { estado: 'pendiente', motivo: 'producto_no_encontrado', productId: null }
+  }
+  let cerca = top.filter(m => top[0].score - m.score < MARGEN_PRODUCTO)
+  // Empate entre productos parecidos: el sabor leído decide, si solo uno lo tiene.
+  if (cerca.length > 1 && l.sabor && l.saborLegible) {
+    const conSabor = cerca.filter(m => buscarSabor(l.sabor!, grupos.get(m.id)!) !== null)
+    if (conSabor.length === 1) cerca = conSabor
+  }
+  if (cerca.length > 1) return { estado: 'elegir_producto', opciones: cerca.slice(0, 4).map(m => ({ productId: m.id, nombre: nombre(m.id) })) }
 
-  const { id, name } = top[0].item
+  const id = cerca[0].id
   const opciones = grupos.get(id)!
   if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
   const variante = l.sabor ? buscarSabor(l.sabor, opciones) : null
   if (l.sabor && l.saborLegible) {
     return variante ? { estado: 'listo', variante } : { estado: 'pendiente', motivo: 'sabor_no_encontrado', productId: id }
   }
-  return { estado: 'preguntar_sabor', productId: id, nombre: name, opciones, sugerida: variante }
+  return { estado: 'preguntar_sabor', productId: id, nombre: nombre(id), opciones, sugerida: variante }
 }
 
 /** Respuesta hablada a "¿qué sabor es?": coincide con la base o se va a pendientes. */

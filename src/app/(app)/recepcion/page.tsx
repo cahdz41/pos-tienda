@@ -182,7 +182,12 @@ export default function RecepcionPage() {
           <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>Recepción de mercancía</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>Tu stock no cambia hasta que confirmes el informe.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {filas.length > 0 && (
+            <Boton disabled={!!envio || !!leyendo} onClick={() => {
+              if (window.confirm('¿Vaciar la lista? Se borran los productos leídos. Tu stock no cambia.')) { cambiar(() => VACIO); setAvisos([]); setExito(null) }
+            }}>Vaciar lista</Boton>
+          )}
           <Boton disabled={!catalogo || !!envio} onClick={() => cambiar(b => ({ ...b, filas: [...b.filas, filaVacia(crypto.randomUUID())] }))}>Agregar por código</Boton>
           <Boton principal disabled={!catalogo || !!leyendo || !!envio} onClick={() => selector.current?.click()}>{leyendo ?? (catalogo ? 'Subir fotos' : 'Cargando catálogo…')}</Boton>
         </div>

@@ -44,3 +44,21 @@ test('producto nuevo va a pendientes; tamaño distinto no se confunde', () => {
 test('producto sin sabor queda listo', () => {
   assert.equal(resolverLectura(l('Mutant', 'Creatina', '300g', null), cat).variante?.id, 'k1')
 })
+
+const cat2 = [
+  v('a1', 'a', 'Nano Pharma - Nanowhey 4lbs', 'Vanilla Cake'), v('a2', 'a', 'Nano Pharma - Nanowhey 4lbs', 'Chocolate'),
+  v('b1', 'b', 'Nano Pharma - Nanowhey Isolate 2lbs', 'Chocolate'),
+  v('m1', 'm', 'Mutant - Whey 5lbs', 'Triple Chocolate'), v('m2', 'm', 'Mutant - Whey 5lbs', 'Cookies & Cream'),
+  v('m3', 'mm', 'Mutant - Mass 5lbs', 'Triple Chocolate'),
+  v('r1', 'r', 'RUM - Essential Pre-Workout 30 serv', 'Orange Mango'),
+]
+test('nombre con palabras de más y el sabor decide el producto', () => {
+  assert.equal(resolverLectura(l('Nano Pharma', 'NanoWhey Performance', null, 'Vanilla Cake'), cat2).variante?.id, 'a1')
+})
+test('Mutant Whey 5lbs sin sabor: pregunta el sabor, no el producto', () => {
+  const r = resolverLectura(l('Mutant', 'Whey', '5lbs', null, false), cat2)
+  assert.equal(r.estado, 'preguntar_sabor'); assert.equal(r.productId, 'm')
+})
+test('RUM con nombre corto', () => {
+  assert.equal(resolverLectura(l('RUM', 'Essential Pre-Workout', null, 'Orange Mango'), cat2).variante?.id, 'r1')
+})
