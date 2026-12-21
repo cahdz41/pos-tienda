@@ -79,3 +79,11 @@ test('si el sabor no está en ningún lado, pregunta con las opciones en vez de 
   const r = resolverConCatalogo({ ...l('Raw', 'Cbum Essential', null, 'Watermelon'), productId: 'c', variantId: null }, cat3)
   assert.equal(r.estado, 'preguntar_sabor'); assert.equal(r.opciones.length, 2)
 })
+
+test('caso real: "Lychee" en la etiqueta contra "Lyche" en el catálogo, entre 24 sabores', () => {
+  const sabores = ['Sour tropical Punch', 'Charged Citrus Grapefruit', 'Lyche', 'Orange Mango', 'Pink Lemonade', 'Blue Raspberry', 'Watermelon', 'Cherry Bomb']
+  const real = sabores.map((f, i) => v(`r${i}`, 'raw', 'Raw - Cbum Essential Pre-Workout 30serv', f))
+  assert.equal(resolverLectura(l('Bum', 'Essential Pre-workout', null, 'Lychee'), real).variante?.flavor, 'Lyche')
+  assert.equal(resolverConCatalogo({ ...l('Bum', 'Essential Pre-workout', null, 'Lychee'), productId: 'raw', variantId: null }, real).variante?.flavor, 'Lyche')
+  assert.equal(resolverSaborDicho('lichi', 'raw', real).variante?.flavor, 'Lyche')
+})
