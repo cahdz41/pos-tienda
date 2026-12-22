@@ -105,3 +105,7 @@ test('catálogo real: sabores repetidos dentro del producto preguntan, no saltan
   assert.notEqual(resolverLectura(l('Gat Sport', 'NItraflex 300grs', null, 'Uva'), real).variante?.name, 'Gat Sport - Nitraflex Xtreme Sport 20serv')
   assert.notEqual(resolverLectura(l('Raw', 'My Cookie Dealer', null, 'Milk Cookies'), real).variante?.name, 'Raw - My Cookie Dealer Bite Sized Cookies Bag')
 })
+test('catálogo real: un lema leído como marca nunca da "listo" con otro producto (Mutant "Born Different")', () => {
+  const r = resolverLectura(l('BORN DIFFERENT BORN HARDCORE', 'WHEY', '5 LB', 'TRIPLE CHOCOLATE'), real)
+  assert.equal(r.estado, 'elegir_producto'); assert.equal(r.opciones[0].nombre, 'Mutant - Mutant Whey 5lbs')
+})

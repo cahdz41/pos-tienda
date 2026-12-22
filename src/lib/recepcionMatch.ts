@@ -102,6 +102,7 @@ function tamanoContradice(leido: string | null, nombre: string): boolean {
   return a.length > 0 && b.length > 0 && !a.some(x => b.some(y => Math.abs(x - y) / y < 0.04))
 }
 
+const palabrasNombre = (t: string) => removeAccents(t.toLowerCase()).split(/[^a-z0-9]+/).filter(w => w.length >= 3)
 const compacto = (t: string) => removeAccents(t.toLowerCase()).replace(/[^a-z0-9]/g, '')
 
 /** Qué tan parecido es lo leído a un producto: prueba varias formas y se queda con la mejor. */
@@ -113,7 +114,9 @@ export function puntuar(l: LecturaFoto, productos: { id: string; name: string; f
   }
   // Nombres pegados o separados: "NanoWhey" = "Nano Whey". Palabras de más ("Performance") no estorban.
   const palabras = removeAccents(l.producto.toLowerCase()).split(/[^a-z0-9]+/).filter(p => p.length >= 4)
-  const marca = compacto(l.marca)
+  // Palabras que casi todas las marcas comparten no identifican a ninguna ("SPORTS", "NUTRITION").
+  const GENERICAS = /\b(sports?|nutrition|nutricion|labs?|laboratories|pharma|premium|gourmet|supplements?|suplementos|whey|protein|proteina|the|inc|co)\b/g
+  const marca = compacto(removeAccents(l.marca.toLowerCase()).replace(GENERICAS, ' '))
   for (const p of productos) {
     const nombre = compacto(p.name)
     const clave = palabras.filter(w => nombre.includes(w)).length
@@ -144,7 +147,7 @@ export function puntuar(l: LecturaFoto, productos: { id: string; name: string; f
     const resto = compacto(p.name.split(' - ').slice(1).join(' ')).replace(/\d.*$/, '')
     if (resto.length >= 4 && compacto(l.producto).includes(resto)) { const extra = sobrantes(p.name); lista.push({ id: p.id, score: 0.8 - Math.min(0.15, 0.05 * extra), marca: true, extra }) }
   }
-  return lista.map(({ id, score, extra }) => ({ id, score, extra })).sort((a, b) => b.score - a.score)
+  return lista.map(({ id, score, extra, marca: m }) => ({ id, score, extra, marca: m })).sort((a, b) => b.score - a.score)
 }
 
 /**
@@ -173,8 +176,23 @@ export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): R
   const productos = [...grupos].filter(([, vs]) => !tamanoContradice(l.tamano, vs[0].name))
     .map(([id, vs]) => ({ id, name: vs[0].name, flavor: null, stock: 0 }))
   const todos = puntuar(l, productos)
-  const top = todos.filter(m => m.score >= MIN_PRODUCTO)
   const nombre = (id: string) => grupos.get(id)![0].name
+  // Sin marca reconocida no hay "listo": la IA pudo leer un lema ("Born Different") como marca.
+  // Se te muestran las opciones más probables, primero las que tienen el sabor leído completo.
+  const marcaConocida = todos.some(m => m.marca)
+  if (!marcaConocida) {
+    const conSabor = (id: string) => (l.sabor && grupos.get(id)!.some(v => saborCompleto(l.sabor!, v.flavor)) ? 1 : 0)
+    // Productos de tu catálogo con el sabor leído completo y el tamaño compatible, aunque el nombre no coincida.
+    const porSabor = l.sabor ? productos.filter(p => conSabor(p.id) && !todos.some(m => m.id === p.id)).map(p => ({ id: p.id, score: 0.5 })) : []
+    const generico = palabrasNombre(l.producto)
+    const afin = (id: string) => generico.filter(w => palabrasNombre(nombre(id)).includes(w)).length
+    const parecidos = [...todos.filter(m => m.score >= 0.5), ...porSabor]
+      .sort((a, b) => conSabor(b.id) - conSabor(a.id) || afin(b.id) - afin(a.id) || b.score - a.score).slice(0, 4)
+    return parecidos.length
+      ? { estado: 'elegir_producto', opciones: parecidos.map(m => ({ productId: m.id, nombre: nombre(m.id) })) }
+      : { estado: 'pendiente', motivo: 'producto_no_encontrado', productId: null }
+  }
+  const top = todos.filter(m => m.score >= MIN_PRODUCTO)
   if (!top.length) {
     const parecidos = todos.filter(m => m.score >= 0.5).slice(0, 4)
     return parecidos.length
