@@ -87,3 +87,21 @@ test('caso real: "Lychee" en la etiqueta contra "Lyche" en el catálogo, entre 2
   assert.equal(resolverConCatalogo({ ...l('Bum', 'Essential Pre-workout', null, 'Lychee'), productId: 'raw', variantId: null }, real).variante?.flavor, 'Lyche')
   assert.equal(resolverSaborDicho('lichi', 'raw', real).variante?.flavor, 'Lyche')
 })
+
+// Nombres y sabores reales del catálogo (sin precios ni existencias), exportados el 21/12/2026.
+import { readFileSync } from 'node:fs'
+const real = JSON.parse(readFileSync(new URL('./fixtures-recepcion.json', import.meta.url))).map(v => ({ ...v, stock: 0 }))
+const esp = r => r.variante ? `${r.variante.name} - ${r.variante.flavor}` : r.estado
+test('catálogo real: la foto de 4 productos (Bum Chamoy Mango, Bum Lychee, NanoWhey, Mutant Whey)', () => {
+  assert.equal(esp(resolverLectura(l('Bum', 'Essential Pre-Workout', null, 'Chamoy Mango'), real)), 'Raw - Cbum Essential Pre-Workout 30serv - Chamoy Mango')
+  assert.equal(esp(resolverLectura(l('Raw', 'Bum Essential Pre-Workout', null, 'Lychee'), real)), 'Raw - Cbum Essential Pre-Workout 30serv - Lyche')
+  assert.equal(esp(resolverLectura(l('Nano Pharma', 'NanoWhey Performance', null, 'Vanilla Cake'), real)), 'Nano Pharma - Nano Whey 4.4lbs - Vainilla Cake')
+  assert.equal(esp(resolverLectura(l('Mutant', 'Whey', '5lbs', 'Triple Chocolate'), real)), 'Mutant - Mutant Whey 5lbs - Triple Chocolate')
+  const m = resolverLectura(l('Mutant', 'Mutant Whey', '5 lb (2.27 kg)', null, false), real)
+  assert.equal(m.estado, 'preguntar_sabor'); assert.equal(m.nombre, 'Mutant - Mutant Whey 5lbs')
+})
+test('catálogo real: sabores repetidos dentro del producto preguntan, no saltan a otro producto', () => {
+  assert.notEqual(resolverLectura(l('Nano Gold', 'Clembu Nox 300grs', null, 'Cereza'), real).variante?.name, 'Nano Gold - Clembu Nox Test 300grs')
+  assert.notEqual(resolverLectura(l('Gat Sport', 'NItraflex 300grs', null, 'Uva'), real).variante?.name, 'Gat Sport - Nitraflex Xtreme Sport 20serv')
+  assert.notEqual(resolverLectura(l('Raw', 'My Cookie Dealer', null, 'Milk Cookies'), real).variante?.name, 'Raw - My Cookie Dealer Bite Sized Cookies Bag')
+})

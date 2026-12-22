@@ -64,21 +64,34 @@ const casi = (a: string, b: string) => a === b || (Math.min(a.length, b.length) 
 
 /** Devuelve la variante solo si hay UNA ganadora clara; ante empate, null. */
 export function buscarSabor(dicho: string, opciones: VarianteCatalogo[]): VarianteCatalogo | null {
+  return compararSabor(dicho, opciones).variante
+}
+
+/** Como buscarSabor, pero distingue "no está" de "hay varios iguales" (sabores repetidos en el catálogo). */
+export function compararSabor(dicho: string, opciones: VarianteCatalogo[]): { variante: VarianteCatalogo | null; ambiguo: boolean } {
+  const una = (xs: { v: VarianteCatalogo }[]) => ({ variante: xs.length === 1 ? xs[0].v : null, ambiguo: xs.length > 1 })
   const q = palabrasSabor(dicho)
-  if (!q.length) return null
+  if (!q.length) return { variante: null, ambiguo: false }
   const puntos = opciones.map(v => {
     const s = palabrasSabor(v.flavor ?? '')
     const comunes = q.filter(p => s.some(x => casi(p, x))).length
     return { v, exacto: comunes === q.length && comunes === s.length, todas: comunes === q.length, alguna: comunes > 0 }
   })
   const exactos = puntos.filter(x => x.exacto)
-  if (exactos.length) return exactos.length === 1 ? exactos[0].v : null
+  if (exactos.length) return una(exactos)
   // "chocolate" solo vale si un único sabor lo contiene.
   const contienen = puntos.filter(x => x.todas)
-  if (contienen.length) return contienen.length === 1 ? contienen[0].v : null
+  if (contienen.length) return una(contienen)
   // "Lychee Splash" leído contra "Lychee" en tu base: vale si solo un sabor comparte palabra.
   const parecidos = puntos.filter(x => x.alguna)
-  return parecidos.length === 1 && q.length <= 3 ? parecidos[0].v : null
+  if (q.length > 3 || !parecidos.length) return { variante: null, ambiguo: false }
+  return una(parecidos)
+}
+
+/** Todas las palabras del sabor leído están en el sabor del catálogo (tolerando una letra). */
+function saborCompleto(leido: string, catalogo: string | null): boolean {
+  const q = palabrasSabor(leido), c = palabrasSabor(catalogo ?? '')
+  return q.length > 0 && q.every(p => c.some(x => casi(p, x)))
 }
 
 /** ¿El tamaño leído contradice al del catálogo? (2kg contra 5lbs) */
@@ -92,7 +105,7 @@ function tamanoContradice(leido: string | null, nombre: string): boolean {
 const compacto = (t: string) => removeAccents(t.toLowerCase()).replace(/[^a-z0-9]/g, '')
 
 /** Qué tan parecido es lo leído a un producto: prueba varias formas y se queda con la mejor. */
-function puntuar(l: LecturaFoto, productos: { id: string; name: string; flavor: null; stock: number }[]) {
+export function puntuar(l: LecturaFoto, productos: { id: string; name: string; flavor: null; stock: number }[]) {
   const puntos = new Map<string, number>()
   const consultas = [`${l.marca} ${l.producto}`, l.producto, `${l.marca} ${l.producto} ${l.tamano ?? ''}`].filter(q => q.trim())
   for (const q of consultas) {
@@ -109,7 +122,29 @@ function puntuar(l: LecturaFoto, productos: { id: string; name: string; flavor: 
       puntos.set(p.id, Math.max(puntos.get(p.id) ?? 0, 0.75 + 0.05 * clave))
     }
   }
-  return [...puntos].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score)
+  // La marca manda: si la marca leída aparece en el nombre (o se parece a la del catálogo), solo esos compiten.
+  const conMarca = (n: string) => {
+    const c = compacto(n), m = compacto(n.split(' - ')[0] ?? '')
+    return marca.length >= 3 && (c.includes(marca) || (m.length >= 3 && (marca.includes(m) || casi(marca, m))))
+  }
+  const leidas = new Set(removeAccents(`${l.marca} ${l.producto} ${l.tamano ?? ''}`.toLowerCase()).split(/[^a-z0-9.]+/).filter(Boolean))
+  const leidasCompacto = compacto(`${l.marca} ${l.producto}`)
+  const RUIDO = /^(\d+(\.\d+)?(lbs?|kg|g|gr|serv|servings|caps|tabs|ml|oz|pza)?|lbs?|kg|serv|servings|pre|workout|preworkout|protein|proteina|de|con|y|the)$/
+  const sobrantes = (n: string) => removeAccents(n.split(' - ').slice(1).join(' ').toLowerCase()).split(/[^a-z0-9.]+/)
+    .filter(w => w.length >= 3 && !RUIDO.test(w) && !leidas.has(w) && !leidasCompacto.includes(w) && ![...leidas].some(x => x.length >= 4 && casi(x, w))).length
+  let lista = [...puntos].map(([id, score]) => {
+    const p = productos.find(x => x.id === id)!
+    const extra = sobrantes(p.name)
+    return { id, score: score - Math.min(0.15, 0.05 * extra), marca: conMarca(p.name), extra }
+  })
+  if (lista.some(x => x.marca)) lista = lista.filter(x => x.marca)
+  // Si la marca coincide pero el nombre no entró al ranking ("Nano Whey" contra "NanoWhey"), se compara pegado.
+  for (const p of productos) {
+    if (lista.some(x => x.id === p.id) || !conMarca(p.name)) continue
+    const resto = compacto(p.name.split(' - ').slice(1).join(' ')).replace(/\d.*$/, '')
+    if (resto.length >= 4 && compacto(l.producto).includes(resto)) { const extra = sobrantes(p.name); lista.push({ id: p.id, score: 0.8 - Math.min(0.15, 0.05 * extra), marca: true, extra }) }
+  }
+  return lista.map(({ id, score, extra }) => ({ id, score, extra })).sort((a, b) => b.score - a.score)
 }
 
 /**
@@ -148,22 +183,31 @@ export function resolverLectura(l: LecturaFoto, catalogo: VarianteCatalogo[]): R
   }
   let cerca = top.filter(m => top[0].score - m.score < MARGEN_PRODUCTO)
   // Empate entre productos parecidos: el sabor leído decide, si solo uno lo tiene.
-  if (cerca.length > 1 && l.sabor && l.saborLegible) {
-    const conSabor = cerca.filter(m => buscarSabor(l.sabor!, grupos.get(m.id)!) !== null)
-    if (conSabor.length === 1) cerca = conSabor
+  if (cerca.length > 1 && l.sabor) {
+    // Primero los que tienen el sabor completo ("Triple Chocolate"); si ninguno, los que lo tienen parecido.
+    const completo = cerca.filter(m => grupos.get(m.id)!.some(v => saborCompleto(l.sabor!, v.flavor)))
+    const conSabor = completo.length ? completo : cerca.filter(m => buscarSabor(l.sabor!, grupos.get(m.id)!) !== null)
+    if (conSabor.length) cerca = conSabor
+  }
+  // Empate sin sabor: gana el único cuyo nombre no tiene palabras de más ("Mutant Whey" sobre "Mutant Hardcore Whey").
+  if (cerca.length > 1) {
+    const min = Math.min(...cerca.map(m => m.extra))
+    const limpios = cerca.filter(m => m.extra === min)
+    if (limpios.length === 1 && cerca.some(m => m.extra > min)) cerca = limpios
   }
   if (cerca.length > 1) return { estado: 'elegir_producto', opciones: cerca.slice(0, 4).map(m => ({ productId: m.id, nombre: nombre(m.id) })) }
 
   const id = cerca[0].id
   const opciones = grupos.get(id)!
   if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
-  const variante = l.sabor ? buscarSabor(l.sabor, opciones) : null
-  if (l.sabor && l.saborLegible && variante) return { estado: 'listo', variante }
-  if (l.sabor && l.saborLegible) {
+  const cmp = l.sabor ? compararSabor(l.sabor, opciones) : { variante: null, ambiguo: false }
+  if (l.sabor && l.saborLegible && cmp.variante) return { estado: 'listo', variante: cmp.variante }
+  // Solo si el sabor de plano no está en este producto se busca en un registro gemelo.
+  if (l.sabor && l.saborLegible && !cmp.ambiguo) {
     const gemelo = enGemelos(l.sabor, id, catalogo)
     if (gemelo) return { estado: 'listo', variante: gemelo }
   }
-  return { estado: 'preguntar_sabor', productId: id, nombre: nombre(id), opciones, sugerida: variante }
+  return { estado: 'preguntar_sabor', productId: id, nombre: nombre(id), opciones, sugerida: cmp.variante }
 }
 
 /** Respuesta hablada a "¿qué sabor es?": coincide con la base o se va a pendientes. */
@@ -183,7 +227,8 @@ export function resolverConCatalogo(l: LecturaFoto, catalogo: VarianteCatalogo[]
   if (opciones.length === 1 && !opciones[0].flavor) return { estado: 'listo', variante: opciones[0] }
   if (elegida && l.saborLegible) return { estado: 'listo', variante: elegida }
   if (l.sabor && l.saborLegible && !elegida) {
-    const porTexto = buscarSabor(l.sabor, opciones) ?? enGemelos(l.sabor, l.productId!, catalogo)
+    const cmp = compararSabor(l.sabor, opciones)
+    const porTexto = cmp.variante ?? (cmp.ambiguo ? null : enGemelos(l.sabor, l.productId!, catalogo))
     if (porTexto) return { estado: 'listo', variante: porTexto }
   }
   return {

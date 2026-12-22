@@ -1,42 +1,14 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { requireOwner } from '@/lib/ownerApiAuth'
-import { createAdminClient } from '@/lib/supabase-admin'
-import { catalogoParaPrompt, leerFoto, MODELO_VISION, type CatalogoPrompt, type VarianteParaCatalogo } from '@/lib/recepcionVision'
+import { leerFoto, MODELO_VISION } from '@/lib/recepcionVision'
 
 // Recepción de mercancía (solo el dueño). Recibe una foto y devuelve lo que se lee
-// en las etiquetas, ya comparado con tu catálogo de Supabase. No modifica nada.
+// en las etiquetas. La comparación con tu catálogo se hace en la pantalla
+// (recepcionMatch), medida contra el catálogo real. No modifica nada.
 
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 6 * 1024 * 1024
-const VIGENCIA = 3 * 60_000
-
-let cache: { catalogo: CatalogoPrompt; en: number } | null = null
-
-/** Todo el catálogo (también lo agotado: es justo lo que se recibe). Se guarda 3 minutos. */
-async function catalogo(): Promise<CatalogoPrompt | undefined> {
-  if (cache && Date.now() - cache.en < VIGENCIA) return cache.catalogo
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const db = createAdminClient() as any
-    const filas: VarianteParaCatalogo[] = []
-    for (let p = 0; p < 20; p++) {
-      const { data, error } = await db.from('product_variants')
-        .select('id, product_id, flavor, products(name, category)').order('id').range(p * 1000, p * 1000 + 999)
-      if (error) throw new Error(error.message)
-      for (const v of data ?? []) {
-        if (v.products?.name) filas.push({ id: String(v.id), product_id: String(v.product_id), name: v.products.name, flavor: v.flavor || null, category: v.products.category ?? null })
-      }
-      if (!data || data.length < 1000) break
-    }
-    cache = { catalogo: catalogoParaPrompt(filas), en: Date.now() }
-    return cache.catalogo
-  } catch (e) {
-    console.error('[recepcion/leer-foto] catálogo', e)
-    return cache?.catalogo // si falla, la foto se lee igual y la pantalla compara nombres
-  }
-}
-
 export async function POST(request: NextRequest) {
   const auth = await requireOwner(request)
   if (!auth.ok) return auth.response
@@ -51,7 +23,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const base64 = Buffer.from(await foto.arrayBuffer()).toString('base64')
-    const productos = await leerFoto({ base64, mime: foto.type }, apiKey, process.env.RECEPCION_MODELO_VISION || MODELO_VISION, await catalogo())
+    const productos = await leerFoto({ base64, mime: foto.type }, apiKey, process.env.RECEPCION_MODELO_VISION || MODELO_VISION)
     return NextResponse.json({ productos })
   } catch (e) {
     console.error('[recepcion/leer-foto]', e)
