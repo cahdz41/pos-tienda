@@ -91,6 +91,8 @@ export default function RecepcionPage() {
   const [exito, setExito] = useState<string | null>(null)
   const [paraTodos, setParaTodos] = useState('')
   const selector = useRef<HTMLInputElement>(null)
+  const [codigo, setCodigo] = useState<{ codigo: string; expira: string } | null>(null)
+  const [lentesActivos, setLentesActivos] = useState(true)
 
   const cambiar = useCallback((f: (b: Borrador) => Borrador) => {
     actual.current = f(actual.current)
@@ -106,6 +108,41 @@ export default function RecepcionPage() {
   useEffect(() => {
     void Promise.resolve().then(() => { actual.current = leerBorrador(); setBorrador(actual.current); return recargar() })
   }, [recargar])
+
+  // Fotos de los lentes: llegan al servidor y esta pantalla las toma cada 3 segundos.
+  useEffect(() => {
+    if (!catalogo || !lentesActivos) return
+    let vivo = true
+    const revisar = async () => {
+      if (document.hidden || actual.current.envio) return
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (createClient() as any).rpc('recepcion_tomar_capturas')
+      if (!vivo) return
+      if (error) { if (error.code === 'PGRST202') setLentesActivos(false); return }
+      const llegaron = (data ?? []) as { id: string; miniatura: string | null; productos: ProductoLeido[] }[]
+      if (!llegaron.length) return
+      const nuevos: string[] = []
+      for (const c of llegaron) {
+        const n = actual.current.fotos.length
+        const res = filasDeFoto(c.productos, n, catalogo, actual.current.filas, () => crypto.randomUUID())
+        cambiar(b => ({ ...b, fotos: [...b.fotos, c.miniatura ?? ''], filas: [...b.filas, ...res.filas] }))
+        nuevos.push(`Llegó la foto ${n + 1} de los lentes: ${res.filas.length} ${res.filas.length === 1 ? 'producto' : 'productos'}${res.cortados ? `, ${res.cortados} cortado${res.cortados > 1 ? 's' : ''}` : ''}.`)
+      }
+      setExito(null)
+      setAvisos(nuevos)
+      setCodigo(null)
+    }
+    const t = setInterval(() => void revisar(), 3000)
+    void revisar()
+    return () => { vivo = false; clearInterval(t) }
+  }, [catalogo, lentesActivos, cambiar])
+
+  async function vincular() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (createClient() as any).rpc('recepcion_crear_vinculo')
+    if (error) { setAvisos([error.code === 'PGRST202' ? 'Falta preparar la base: corre sql/recepcion_lentes.sql en Supabase.' : `No se pudo crear el código. ${error.message}`]); return }
+    setCodigo(data as { codigo: string; expira: string })
+  }
 
   const { filas, fotos, envio } = borrador
   const categorias = useMemo(() => [...new Set((catalogo ?? []).map(v => v.category).filter((c): c is string => !!c))].sort(), [catalogo])
@@ -188,12 +225,23 @@ export default function RecepcionPage() {
               if (window.confirm('¿Vaciar la lista? Se borran los productos leídos. Tu stock no cambia.')) { cambiar(() => VACIO); setAvisos([]); setExito(null) }
             }}>Vaciar lista</Boton>
           )}
+          {lentesActivos && <Boton disabled={!catalogo} onClick={() => void vincular()}>Vincular lentes</Boton>}
           <Boton disabled={!catalogo || !!envio} onClick={() => cambiar(b => ({ ...b, filas: [...b.filas, filaVacia(crypto.randomUUID())] }))}>Agregar por código</Boton>
           <Boton principal disabled={!catalogo || !!leyendo || !!envio} onClick={() => selector.current?.click()}>{leyendo ?? (catalogo ? 'Subir fotos' : 'Cargando catálogo…')}</Boton>
         </div>
         <input ref={selector} type="file" accept="image/*" multiple hidden
           onChange={e => { const a = [...(e.target.files ?? [])]; e.target.value = ''; if (a.length) void subir(a) }} />
       </header>
+
+      {codigo && (
+        <div className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3" style={{ border: '1px solid var(--accent)', background: 'var(--surface)' }}>
+          <div>
+            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Escribe este código en la app Chocholand del celular. Vale 10 minutos y una sola vez.</p>
+            <p className="text-3xl font-bold tracking-widest mt-1 font-mono" style={{ color: 'var(--accent)' }}>{codigo.codigo.slice(0, 4)}-{codigo.codigo.slice(4)}</p>
+          </div>
+          <Boton onClick={() => setCodigo(null)}>Listo</Boton>
+        </div>
+      )}
 
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {exito && <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#0D2B0D', color: '#8BE08F' }}>{exito}</p>}
@@ -210,7 +258,7 @@ export default function RecepcionPage() {
 
       {catalogo && filas.length === 0 && !leyendo && (
         <div className="rounded-xl p-8 text-sm text-center" style={{ border: '1px dashed var(--border)', color: 'var(--text-muted)' }}>
-          Acomoda unos 5 productos con la etiqueta de frente, toma la foto con la luz a tu espalda y súbela aquí.
+          Acomoda unos 5 productos con la etiqueta de frente y presiona el botón de foto de los lentes: aparecerán aquí solos. También puedes subir fotos.
         </div>
       )}
 
